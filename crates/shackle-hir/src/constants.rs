@@ -231,6 +231,7 @@ id_registry!(
 	mzn_in_root_context,
 	mzn_indexed_array,
 	mzn_infinite_range,
+	mzn_injective_image,
 	mzn_internal_check_debug_mode,
 	mzn_object_data_ids,
 	mzn_object_from_id,
