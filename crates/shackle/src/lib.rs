@@ -32,7 +32,7 @@ use shackle_hir::{
 	CompilerDatabase, Db,
 	constants::IdentifierRegistry,
 	db::Setter,
-	input::{InlineModelFile, InputFiles, NamedModelFile},
+	input::{CompilerSettings, InlineModelFile, InputFiles, NamedModelFile},
 	run_hir_phase,
 };
 use shackle_syntax::{InputLang, ast::AstNode, minizinc::Identifier};
@@ -101,6 +101,13 @@ impl Model {
 	/// intermediate representations
 	pub fn db(&self) -> &dyn Db {
 		&self.db
+	}
+
+	/// Set the directory searched for global constraint definitions
+	pub fn set_globals_directory(&mut self, directory: Option<PathBuf>) {
+		CompilerSettings::get(&self.db)
+			.set_globals_directory(&mut self.db)
+			.to(directory);
 	}
 
 	/// Set the compilation target

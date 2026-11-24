@@ -172,6 +172,31 @@ fn compile_writes_shackle_model() {
 }
 
 #[test]
+fn compile_resolves_includes_from_globals_directory() {
+	let dir = tempdir().unwrap();
+	let globals = dir.path().join("custom globals");
+	fs::create_dir(&globals).unwrap();
+	write(globals.join("custom.mzn"), "int: custom_value = 42;\n");
+	let model = dir.path().join("model.mzn");
+	write(
+		&model,
+		"include \"custom.mzn\";\nconstraint custom_value = 42;\nsolve satisfy;\n",
+	);
+
+	for flag in ["-G", "--globals-dir"] {
+		let output = shackle()
+			.args(["compile", "--solver", "test-solver", "--target", "minizinc"])
+			.arg(flag)
+			.arg(&globals)
+			.arg(&model)
+			.output()
+			.unwrap();
+		assert_success(output);
+		assert!(model.with_extension("shackle.mzn").is_file());
+	}
+}
+
+#[test]
 fn compile_reports_missing_or_invalid_minizinc_stdlib() {
 	let dir = tempdir().unwrap();
 	let model = dir.path().join("model.mzn");

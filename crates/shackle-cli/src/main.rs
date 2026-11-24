@@ -127,6 +127,7 @@ impl Solve {
 
 		// Construct model, typecheck, and compile into program
 		let mut model = Model::from_file(model);
+		model.set_globals_directory(self.base.globals_dir.clone());
 		model.set_target(self.base.target.into());
 		let mut program = model.compile(&slv)?;
 
@@ -247,6 +248,7 @@ mod tests {
 	fn compile_args(files: &[&str]) -> Compile {
 		Compile {
 			solver: "gecode".to_owned(),
+			globals_dir: None,
 			files: files.iter().map(PathBuf::from).collect(),
 			target: CompileTargetFlag::MiniZinc,
 		}
@@ -309,6 +311,7 @@ mod tests {
 	fn solver_resolves_registered_solver_tags() {
 		let compile = Compile {
 			solver: "test-solver".to_owned(),
+			globals_dir: None,
 			files: vec![PathBuf::from("model.mzn")],
 			target: CompileTargetFlag::MiniZinc,
 		};
@@ -363,7 +366,8 @@ impl Check {
 		let (model, data) = self.base.sort_files()?;
 
 		let slv = self.base.solver()?;
-		let model = Model::from_file(model);
+		let mut model = Model::from_file(model);
+		model.set_globals_directory(self.base.globals_dir.clone());
 		let errors = model.check(&slv, &data, self.check_complete);
 
 		if errors.is_empty() {
@@ -588,6 +592,9 @@ fn suggestion(finding: &Finding, message: &str, help: impl Into<String>) -> Repo
 pub struct Compile {
 	#[arg(long, default_value = "gecode")]
 	solver: String,
+	/// Directory containing global constraint definitions
+	#[arg(short = 'G', long, value_hint = clap::ValueHint::DirPath)]
+	globals_dir: Option<PathBuf>,
 	#[arg(required = true)]
 	files: Vec<PathBuf>,
 	/// Compilation target
@@ -622,6 +629,7 @@ impl Compile {
 
 		let slv = self.solver()?;
 		let mut model = Model::from_file(model);
+		model.set_globals_directory(self.globals_dir.clone());
 		model.set_target(self.target.into());
 		let prg = model.compile(&slv)?;
 
