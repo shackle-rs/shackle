@@ -449,10 +449,11 @@ struct StackFrame {
 }
 
 /// Whether an interpreter error was raised by the check of the object ids given
-/// in data (see `std/internal/object.mzn`), rather than by the compiled model
-/// itself. Such an error is caused by the data. The MicroZinc target inlines
-/// the stdlib under decorated names (`shackle_mzn_object_from_id_root`), so the
-/// functions are matched by substring.
+/// in data (see `std/internal/mzn_compat.mzn`), rather than by the compiled
+/// model itself. Such an error is caused by the data. The MicroZinc target
+/// inlines the stdlib under decorated names
+/// (`shackle_mzn_object_from_id_root`), so the functions are matched by
+/// substring.
 fn in_object_id_check(stack: &[StackFrame]) -> bool {
 	stack.iter().any(|frame| {
 		frame

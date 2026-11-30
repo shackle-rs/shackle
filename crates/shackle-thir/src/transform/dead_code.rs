@@ -16,12 +16,7 @@ struct ReachabilityVisitor<'db, T: Marker> {
 }
 
 impl<'db, T: Marker> ReachabilityVisitor<'db, T> {
-	fn run(
-		db: &'db dyn Db,
-		model: Model<'db, T>,
-		keep_overloads: bool,
-		keep_known_ids: bool,
-	) -> Set<ItemId<'db, T>> {
+	fn new(db: &'db dyn Db, model: &Model<'db, T>, keep_overloads: bool) -> Self {
 		let mut overloads: Map<_, Vec<_>> = Map::default();
 		if keep_overloads {
 			for (idx, f) in model.top_level_functions() {
@@ -32,12 +27,21 @@ impl<'db, T: Marker> ReachabilityVisitor<'db, T> {
 			}
 		}
 
-		let mut visitor = Self {
+		Self {
 			db,
 			reachable: Set::default(),
 			keep_overloads,
 			overloads,
-		};
+		}
+	}
+
+	fn run(
+		db: &'db dyn Db,
+		model: Model<'db, T>,
+		keep_overloads: bool,
+		keep_known_ids: bool,
+	) -> Set<ItemId<'db, T>> {
+		let mut visitor = Self::new(db, &model, keep_overloads);
 
 		let ids = IdentifierRegistry::lookup(db);
 		if keep_known_ids {
@@ -164,6 +168,20 @@ impl<'a, 'db, Dst: Marker, Src: Marker> Folder<'a, 'db, Dst, Src>
 			}
 		}
 	}
+}
+
+/// The items reachable from `roots`, with every overload of a reachable
+/// function, since a printed call is resolved again by whoever reads it
+pub fn reachable_items<'db, T: Marker>(
+	db: &'db dyn Db,
+	model: &Model<'db, T>,
+	roots: impl IntoIterator<Item = ItemId<'db, T>>,
+) -> Set<ItemId<'db, T>> {
+	let mut visitor = ReachabilityVisitor::new(db, model, true);
+	for item in roots {
+		visitor.visit_item(model, item);
+	}
+	visitor.reachable
 }
 
 /// Eliminates dead code from the model
