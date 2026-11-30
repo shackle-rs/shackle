@@ -1,13 +1,14 @@
+% Library items that the compiled model can use but MiniZinc's standard library
+% doesn't have. The MiniZinc target prints the items of this file that the
+% model uses along with the model, and none of the other library files.
+
+% An output array of (key, value) pairs, shown as an array indexed by the keys
+annotation mzn_output_keyed;
+
 % Helpers for object string ids, used by the object lowering. Every potential
 % object of a class `C` has an id in `C_ids`; objects given in a data file take
 % the id written there. The lookups use MiniZinc's cached `arg_val_weak` and
 % `first_duplicate`, which build an index of `C_ids` once.
-
-% The builtins from MiniZinc's arg_val.mzn, declared here rather than included:
-% an include in a file that Shackle includes automatically stops the files it
-% reaches from being printed for the MiniZinc target.
-function opt $$E: arg_val_weak(array [$$E] of string: xs, string: value);
-function opt string: first_duplicate(array [$$E] of string: xs);
 
 % The ids of the objects of one occurrence that are given in the data, in slot
 % order: the id given in the data, or the generated id of its slot (from

@@ -19,7 +19,9 @@ use crate::{
 		Printer, print_declaration_id, print_expression, print_function, print_generator,
 		print_item,
 	},
-	transform::{Transform, Transformer, inlining::inline_user_functions},
+	transform::{
+		Transform, Transformer, dead_code::reachable_items, inlining::inline_user_functions,
+	},
 };
 
 /// Pretty print the final THIR to be compatible with the old MiniZinc compiler
@@ -337,19 +339,41 @@ impl<'db, T: Marker> Printer<'db, T> for OldMiniZincPrinter<'db> {
 		let mut buf = String::new();
 
 		let auto_includes = Set::from_iter(resolve_auto_includes(db).iter().copied());
+		// The library file an item comes from
+		let library_file = |item: ItemId<'db, T>| {
+			let file = match model.item_origin(item).node()? {
+				NodeRef::Item(item) => item.model_file(db),
+				NodeRef::Entity(entity) => entity.item(db).model_file(db),
+				NodeRef::Model(m) => m,
+			};
+			auto_includes.contains(&file).then_some(file)
+		};
+		// Of the library, only the items of mzn_compat.mzn that the model uses
+		// are printed for the MiniZinc target: MiniZinc's library has the rest
+		let printed_library_items = if self.print_input_files_only {
+			let mzn_compat = shackle_share_directory(db)
+				.as_ref()
+				.map(|share| share.join("std/internal/mzn_compat.mzn"));
+			let roots = model
+				.top_level_items()
+				.filter(|item| library_file(*item).is_none());
+			reachable_items(db, model, roots)
+				.into_iter()
+				.filter(|item| {
+					library_file(*item)
+						.and_then(|file| file.try_unwrap_named().ok())
+						.is_some_and(|file| Some(file.path(db)) == mzn_compat.as_ref())
+				})
+				.collect()
+		} else {
+			Set::default()
+		};
 		for item in model.top_level_items() {
-			if self.print_input_files_only {
-				let excluded = match model.item_origin(item).node() {
-					Some(NodeRef::Item(item)) => auto_includes.contains(&item.model_file(db)),
-					Some(NodeRef::Entity(entity)) => {
-						auto_includes.contains(&entity.item(db).model_file(db))
-					}
-					Some(NodeRef::Model(m)) => auto_includes.contains(&m),
-					None => false,
-				};
-				if excluded {
-					continue;
-				}
+			if self.print_input_files_only
+				&& library_file(item).is_some()
+				&& !printed_library_items.contains(&item)
+			{
+				continue;
 			}
 
 			match item {

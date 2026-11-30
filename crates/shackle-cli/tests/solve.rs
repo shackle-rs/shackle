@@ -502,9 +502,10 @@ fn solve_object_data_missing() {
 	check_object_data_error(data, "dzn", "No value given for 'top'");
 }
 
-/// The compiled model itself reads data under the user's names, so plain
-/// `minizinc` runs it. The object helpers are passed along until they are part
-/// of MiniZinc's standard library.
+/// The compiled model itself reads data under the user's names, and has the
+/// object helpers it uses, so plain `minizinc` runs it. The helpers use builtins
+/// that MiniZinc declares in arg_val.mzn, which only globals.mzn includes, so
+/// that file is included until MiniZinc's standard library declares them.
 #[test]
 fn compile_object_data_then_minizinc() {
 	let name = "objects/15_data_objects";
@@ -523,12 +524,12 @@ fn compile_object_data_then_minizinc() {
 		String::from_utf8_lossy(&output.stderr),
 	);
 
-	let helpers =
-		Path::new(env!("CARGO_MANIFEST_DIR")).join("../../share/minizinc/std/internal/object.mzn");
+	let arg_val = dir.join("include_arg_val.mzn");
+	std::fs::write(&arg_val, "include \"arg_val.mzn\";\n").unwrap();
 	let output = Command::new("minizinc")
 		.args(["--solver", "gecode"])
 		.arg(dir.join("model.shackle.mzn"))
-		.arg(helpers)
+		.arg(arg_val)
 		.arg(fixture(name, "dzn"))
 		.output()
 		.unwrap();
@@ -582,6 +583,7 @@ fn solve_object_var_opt_new_child_in_var_set() {
 #[test]
 fn solve_object_var_opt_class_indexed_output() {
 	check_solve("objects/26_var_opt_class_indexed_output", true, false);
+	check_solve("objects/26_var_opt_class_indexed_output", true, true);
 }
 
 #[test]
