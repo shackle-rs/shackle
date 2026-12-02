@@ -1,0 +1,3 @@
+% WARNING: array access out of bounds, index set is 1..3, but given index is 4
+x = 1;
+----------

@@ -1610,7 +1610,11 @@ function array [$$X1, $$X2, $$X3, $$X4, $$X5, int] of any $T: concat_index_6(
 function array [int] of any $T: select_from_index_1(array [$$X1] of any $T: x, set of $$X1: S) =
 	let {
 		constraint
-			mzn_assert_warn(S subset index_set(x), "Selection must be in the first index set");
+			mzn_assert_warn(
+				"undefined",
+				S subset index_set(x),
+				"Selection must be in the first index set",
+			);
 	} in [x[i] | i in S];
 function array [int, $$X2] of any $T: select_from_index_1(
 	array [$$X1, $$X2] of any $T: x,
@@ -1618,7 +1622,11 @@ function array [int, $$X2] of any $T: select_from_index_1(
 ) =
 	let {
 		constraint
-			mzn_assert_warn(S subset index_set_1of2(x), "Selection must be in the first index set");
+			mzn_assert_warn(
+				"undefined",
+				S subset index_set_1of2(x),
+				"Selection must be in the first index set",
+			);
 	} in array2d(1..card(S), index_set_2of2(x), [x[i, j] | i in S, j in index_set_2of2(x)]);
 function array [int, $$X2, $$X3] of any $T: select_from_index_1(
 	array [$$X1, $$X2, $$X3] of any $T: x,
@@ -1626,7 +1634,11 @@ function array [int, $$X2, $$X3] of any $T: select_from_index_1(
 ) =
 	let {
 		constraint
-			mzn_assert_warn(S subset index_set_1of3(x), "Selection must be in the first index set");
+			mzn_assert_warn(
+				"undefined",
+				S subset index_set_1of3(x),
+				"Selection must be in the first index set",
+			);
 	} in array3d(
 		1..card(S),
 		index_set_2of3(x),
@@ -1639,7 +1651,11 @@ function array [int, $$X2, $$X3, $$X4] of any $T: select_from_index_1(
 ) =
 	let {
 		constraint
-			mzn_assert_warn(S subset index_set_1of4(x), "Selection must be in the first index set");
+			mzn_assert_warn(
+				"undefined",
+				S subset index_set_1of4(x),
+				"Selection must be in the first index set",
+			);
 	} in array4d(
 		1..card(S),
 		index_set_2of4(x),
@@ -1659,7 +1675,11 @@ function array [int, $$X2, $$X3, $$X4, $$X5] of any $T: select_from_index_1(
 ) =
 	let {
 		constraint
-			mzn_assert_warn(S subset index_set_1of5(x), "Selection must be in the first index set");
+			mzn_assert_warn(
+				"undefined",
+				S subset index_set_1of5(x),
+				"Selection must be in the first index set",
+			);
 	} in array5d(
 		1..card(S),
 		index_set_2of5(x),
@@ -1681,7 +1701,11 @@ function array [int, $$X2, $$X3, $$X4, $$X5, $$X6] of any $T: select_from_index_
 ) =
 	let {
 		constraint
-			mzn_assert_warn(S subset index_set_1of6(x), "Selection must be in the first index set");
+			mzn_assert_warn(
+				"undefined",
+				S subset index_set_1of6(x),
+				"Selection must be in the first index set",
+			);
 	} in array6d(
 		1..card(S),
 		index_set_2of6(x),
@@ -1706,6 +1730,7 @@ function array [$$X1, int] of any $T: select_from_index_2(
 	let {
 		constraint
 			mzn_assert_warn(
+				"undefined",
 				S subset index_set_2of2(x),
 				"Selection must be in the second index set",
 			);
@@ -1717,6 +1742,7 @@ function array [$$X1, int, $$X3] of any $T: select_from_index_2(
 	let {
 		constraint
 			mzn_assert_warn(
+				"undefined",
 				S subset index_set_2of3(x),
 				"Selection must be in the second index set",
 			);
@@ -1733,6 +1759,7 @@ function array [$$X1, int, $$X3, $$X4] of any $T: select_from_index_2(
 	let {
 		constraint
 			mzn_assert_warn(
+				"undefined",
 				S subset index_set_2of4(x),
 				"Selection must be in the second index set",
 			);
@@ -1756,6 +1783,7 @@ function array [$$X1, int, $$X3, $$X4, $$X5] of any $T: select_from_index_2(
 	let {
 		constraint
 			mzn_assert_warn(
+				"undefined",
 				S subset index_set_2of5(x),
 				"Selection must be in the second index set",
 			);
@@ -1781,6 +1809,7 @@ function array [$$X1, int, $$X3, $$X4, $$X5, $$X6] of any $T: select_from_index_
 	let {
 		constraint
 			mzn_assert_warn(
+				"undefined",
 				S subset index_set_2of6(x),
 				"Selection must be in the second index set",
 			);
@@ -1807,7 +1836,11 @@ function array [$$X1, $$X2, int] of any $T: select_from_index_3(
 ) =
 	let {
 		constraint
-			mzn_assert_warn(S subset index_set_3of3(x), "Selection must be in the third index set");
+			mzn_assert_warn(
+				"undefined",
+				S subset index_set_3of3(x),
+				"Selection must be in the third index set",
+			);
 	} in array3d(
 		index_set_1of3(x),
 		index_set_2of3(x),
@@ -1820,7 +1853,11 @@ function array [$$X1, $$X2, int, $$X4] of any $T: select_from_index_3(
 ) =
 	let {
 		constraint
-			mzn_assert_warn(S subset index_set_3of4(x), "Selection must be in the third index set");
+			mzn_assert_warn(
+				"undefined",
+				S subset index_set_3of4(x),
+				"Selection must be in the third index set",
+			);
 	} in array4d(
 		index_set_1of4(x),
 		index_set_2of4(x),
@@ -1840,7 +1877,11 @@ function array [$$X1, $$X2, int, $$X4, $$X5] of any $T: select_from_index_3(
 ) =
 	let {
 		constraint
-			mzn_assert_warn(S subset index_set_3of5(x), "Selection must be in the third index set");
+			mzn_assert_warn(
+				"undefined",
+				S subset index_set_3of5(x),
+				"Selection must be in the third index set",
+			);
 	} in array5d(
 		index_set_1of5(x),
 		index_set_2of5(x),
@@ -1862,7 +1903,11 @@ function array [$$X1, $$X2, int, $$X4, $$X5, $$X6] of any $T: select_from_index_
 ) =
 	let {
 		constraint
-			mzn_assert_warn(S subset index_set_3of6(x), "Selection must be in the third index set");
+			mzn_assert_warn(
+				"undefined",
+				S subset index_set_3of6(x),
+				"Selection must be in the third index set",
+			);
 	} in array6d(
 		index_set_1of6(x),
 		index_set_2of6(x),
@@ -1887,6 +1932,7 @@ function array [$$X1, $$X2, $$X3, int] of any $T: select_from_index_4(
 	let {
 		constraint
 			mzn_assert_warn(
+				"undefined",
 				S subset index_set_4of4(x),
 				"Selection must be in the fourth index set",
 			);
@@ -1910,6 +1956,7 @@ function array [$$X1, $$X2, $$X3, int, $$X5] of any $T: select_from_index_4(
 	let {
 		constraint
 			mzn_assert_warn(
+				"undefined",
 				S subset index_set_4of5(x),
 				"Selection must be in the fourth index set",
 			);
@@ -1935,6 +1982,7 @@ function array [$$X1, $$X2, $$X3, int, $$X5, $$X6] of any $T: select_from_index_
 	let {
 		constraint
 			mzn_assert_warn(
+				"undefined",
 				S subset index_set_4of6(x),
 				"Selection must be in the fourth index set",
 			);
@@ -1961,7 +2009,11 @@ function array [$$X1, $$X2, $$X3, $$X4, int] of any $T: select_from_index_5(
 ) =
 	let {
 		constraint
-			mzn_assert_warn(S subset index_set_5of5(x), "Selection must be in the fifth index set");
+			mzn_assert_warn(
+				"undefined",
+				S subset index_set_5of5(x),
+				"Selection must be in the fifth index set",
+			);
 	} in array5d(
 		index_set_1of5(x),
 		index_set_2of5(x),
@@ -1983,7 +2035,11 @@ function array [$$X1, $$X2, $$X3, $$X4, int, $$X6] of any $T: select_from_index_
 ) =
 	let {
 		constraint
-			mzn_assert_warn(S subset index_set_5of6(x), "Selection must be in the fifth index set");
+			mzn_assert_warn(
+				"undefined",
+				S subset index_set_5of6(x),
+				"Selection must be in the fifth index set",
+			);
 	} in array6d(
 		index_set_1of6(x),
 		index_set_2of6(x),
@@ -2007,7 +2063,11 @@ function array [$$X1, $$X2, $$X3, $$X4, $$X5, int] of any $T: select_from_index_
 ) =
 	let {
 		constraint
-			mzn_assert_warn(S subset index_set_6of6(x), "Selection must be in the sixth index set");
+			mzn_assert_warn(
+				"undefined",
+				S subset index_set_6of6(x),
+				"Selection must be in the sixth index set",
+			);
 	} in array6d(
 		index_set_1of6(x),
 		index_set_2of6(x),

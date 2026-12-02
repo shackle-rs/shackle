@@ -29,6 +29,7 @@ function $$E: enum_next(set of $$E: e, $$E: x) =
 	let {
 		constraint
 			mzn_assert_warn(
+				"undefined",
 				x < max(e),
 				"The value \(x) is the max of the enum, cannot get next value.",
 			);
@@ -37,6 +38,7 @@ function $$E: enum_prev(set of $$E: e, $$E: x) =
 	let {
 		constraint
 			mzn_assert_warn(
+				"undefined",
 				x > min(e),
 				"The value \(x) is the min of the enum, cannot get previous value.",
 			);
@@ -73,6 +75,7 @@ function int: mzn_construct_enum(MznEnum: e, int: i, array [int] of int: args) =
 		constraint
 			forall (a in index_set(args) where params[a].1 == 0) (
 				mzn_assert_warn(
+					"undefined",
 					args[a] in params[a].2,
 					"The value for argument \(a) of the enum constructor '" ++
 						name ++
@@ -151,6 +154,7 @@ function array [int] of int: mzn_destruct_enum(MznEnum: e, int: i, int: v) =
 		any: upper = if i == length(e.2) then e.1 else e.2[i + 1].3 endif;
 		constraint
 			mzn_assert_warn(
+				"undefined",
 				v in lower..upper,
 				"Cannot destructure value using " ++ name ++ "(...).",
 			);
@@ -317,7 +321,12 @@ function set of int: mzn_infinite_range() = -infinity..infinity;
 
 function $$E: to_enum(set of $$E: X, int: x) =
 	let {
-		constraint mzn_assert_warn(x in enum2int(enum_of(X)), "The value \(x) is out of bounds");
+		constraint
+			mzn_assert_warn(
+				"undefined",
+				x in enum2int(enum_of(X)),
+				"The value \(x) is out of bounds",
+			);
 	} in to_enum_internal(X, x);
 
 function string: enum_name_internal(set of $$E: x);
