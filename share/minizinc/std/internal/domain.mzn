@@ -1,32 +1,38 @@
 % Domain constraints
 test mzn_domain_constraint(string: name, $$E: x, set of $$E: s) :: mzn_inline_call_by_name =
 	mzn_assert_warn(
+		"domain",
 		mzn_var_dom(enum2int(x), enum2int(s)),
 		"the type-inst of '" ++ name ++ "' is \(s), but is assigned the value \(x).",
 	);
 test mzn_domain_constraint(string: name, opt $$E: x, set of $$E: s) :: mzn_inline_call_by_name =
 	mzn_assert_warn(
+		"domain",
 		mzn_var_dom(enum2int(x), enum2int(s)),
 		"the type-inst of '" ++ name ++ "' is \(s), but is assigned the value \(x).",
 	);
 test mzn_domain_constraint(string: name, set of $$E: x, set of $$E: s) :: mzn_inline_call_by_name =
 	mzn_assert_warn(
+		"domain",
 		mzn_var_dom(enum2int(x), enum2int(s)),
 		"the type-inst of '" ++ name ++ "' is \(s), but is assigned the value \(x).",
 	);
 test mzn_domain_constraint(string: name, float: x, set of float: s) :: mzn_inline_call_by_name =
 	mzn_assert_warn(
+		"domain",
 		mzn_var_dom(x, s),
 		"the type-inst of '" ++ name ++ "' is \(s), but is assigned the value \(x).",
 	);
 test mzn_domain_constraint(string: name, opt float: x, set of float: s) :: mzn_inline_call_by_name =
 	mzn_assert_warn(
+		"domain",
 		mzn_var_dom(x, s),
 		"the type-inst of '" ++ name ++ "' is \(s), but is assigned the value \(x).",
 	);
 test mzn_domain_constraint(string: name, set of float: x, set of float: s)
 	:: mzn_inline_call_by_name =
 	mzn_assert_warn(
+		"domain",
 		mzn_var_dom(x, s),
 		"the type-inst of '" ++ name ++ "' is \(s), but is assigned the value \(x).",
 	);
@@ -34,6 +40,7 @@ test mzn_domain_constraint(string: name, set of float: x, set of float: s)
 test mzn_card_constraint(string: name, set of $T: x, set of int: cardinality)
 	:: mzn_inline_call_by_name =
 	mzn_assert_warn(
+		"domain",
 		card(x) in cardinality,
 		"the cardinality of '" ++
 			name ++

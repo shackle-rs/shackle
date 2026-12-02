@@ -72,6 +72,7 @@ test mzn_slice_valid(set of $$E: idx, set of $$E: idx_set, int: n) =
 		mzn_array_access_valid(min(idx), idx_set, n)
 	else
 		mzn_assert_warn(
+			"undefined",
 			idx subset idx_set,
 			if n > 0 then
 				"array slice out of bounds, index set \(n) is \(idx_set), but given range is \(

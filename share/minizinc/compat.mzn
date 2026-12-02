@@ -153,8 +153,6 @@ function set of float: array2set_internal_float(array [int] of float: x) = array
 function set of $T: array2set_internal_discrete(array [int] of $T: x) =
 	let { constraint abort("not supported") } in {};
 
-function bool: mzn_add_warning(string: msg) = trace("WARNING: " ++ msg);
-
 function int: div_internal_int(int: x, int: y) = x div y;
 function float: div_internal_float(float: x, float: y) = x / y;
 function int: pow_internal_int(int: x, int: y) = pow(x, y);

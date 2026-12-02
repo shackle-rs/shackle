@@ -120,6 +120,13 @@ fn solve_output_item_absent() {
 	check_solve("output_item_absent", false, false);
 }
 
+/// Only with the MicroZinc target, whose warning comes from shackle's library
+/// (`trace_warn`); the MiniZinc target's comes from MiniZinc's library
+#[test]
+fn solve_warning_out_of_bounds() {
+	check_solve("warning_out_of_bounds", false, false);
+}
+
 #[test]
 fn solve_enum_members() {
 	check_solve("enum_members", true, false);

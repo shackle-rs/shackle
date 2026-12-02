@@ -365,6 +365,7 @@ function var bool: shackle_element_t(array [int, int] of var bool: x, tuple(var 
 % Par index validity check
 test mzn_array_access_valid($$E: idx, set of $$E: idx_set, int: n) =
 	mzn_assert_warn(
+		"undefined",
 		idx in idx_set,
 		if n > 0 then
 			"array access out of bounds, index set \(n) is \(idx_set), but given index is \(idx)"
