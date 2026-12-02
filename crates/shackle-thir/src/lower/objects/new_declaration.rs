@@ -1985,6 +1985,13 @@ impl<'db> ItemCollector<'db> {
 				collector.parent.db,
 				format!("{}_storage", class_and_decl_name),
 			));
+			if let Some(definition) = collector.parent.storage_without_free_fields(
+				item,
+				root_storage_record_ty,
+				singleton_ordinal_set.clone(),
+			) {
+				storage_decl.set_definition(definition);
+			}
 			// This is lowering-private backing storage for the user-facing
 			// `var new` declaration below. It deliberately has no RHS, but
 			// must not become an implicit output variable as a consequence.
@@ -2552,6 +2559,15 @@ impl<'db> ItemCollector<'db> {
 					item,
 					collector.parent.ids.annotations.no_output,
 				));
+				if let Some(definition) = collector.parent.storage_without_free_fields(
+					item,
+					elem_ty,
+					potential_ordinal_domain
+						.clone()
+						.expect("a var root has a potential index set"),
+				) {
+					array_decl.set_definition(definition);
+				}
 			}
 			if data_root && convert_inputs {
 				// The data gives the records in their natural form, an optional
@@ -2655,6 +2671,15 @@ impl<'db> ItemCollector<'db> {
 				collector.parent.db,
 				format!("{}_storage", class_and_decl_name),
 			));
+			if let Some(definition) = collector.parent.storage_without_free_fields(
+				item,
+				free_storage_record_ty,
+				potential_ordinal_domain
+					.clone()
+					.expect("a var root has a potential index set"),
+			) {
+				storage_decl.set_definition(definition);
+			}
 			// This declaration is lowering-private backing storage for a
 			// user-facing collection root. It must never be implicitly output.
 			storage_decl.annotations_mut().push(Expression::new(

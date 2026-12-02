@@ -727,6 +727,46 @@ impl<'db> ItemCollector<'db> {
 		.with_opt(db, opt)
 	}
 
+	/// The definition of a var root's `_storage` when its objects have no
+	/// free fields (`free_storage_record_ty` is empty): there is nothing to
+	/// decide, so each potential object's storage is the empty record,
+	/// `[() | p in index_set]`. Free fields make the storage `var`; without
+	/// any it would be par and read from data.
+	pub(in crate::lower) fn storage_without_free_fields(
+		&mut self,
+		item: Item<'db>,
+		free_record_ty: Ty<'db>,
+		index_set: Expression<'db>,
+	) -> Option<Expression<'db>> {
+		let db = self.db;
+		if free_record_ty
+			.record_fields(db)
+			.is_none_or(|fields| !fields.is_empty())
+		{
+			return None;
+		}
+		let index_ty = index_set.ty().elem_ty(db).expect("an index set");
+		let mut index = Declaration::new(false, Domain::unbounded(db, item, index_ty));
+		index.set_name(Identifier::new(db, "p"));
+		let index = self
+			.model
+			.add_declaration(DeclarationItem::new(index, item));
+		let template = Expression::new(db, &self.model, item, RecordLiteral(Vec::new()));
+		Some(Expression::new(
+			db,
+			&self.model,
+			item,
+			ArrayComprehension::new(
+				[Generator::Iterator {
+					declarations: vec![index],
+					collection: index_set,
+					where_clause: None,
+				}],
+				template,
+			),
+		))
+	}
+
 	// Domain for a class-typed storage field (the `substituted != original`
 	// case). The base type is the `Class<X>`→`<X>_potential`-substituted,
 	// otherwise-unbounded form. If the field is a *reference* set field

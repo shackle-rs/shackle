@@ -727,6 +727,13 @@ fn solve_object_subclass_set_as_superclass() {
 	check_solve("objects/46_subclass_set_as_superclass", false, true);
 }
 
+/// Only with the MicroZinc target: the MiniZinc target can't print the empty
+/// record (A28)
+#[test]
+fn solve_object_no_free_attributes() {
+	check_solve("objects/50_no_free_attributes", true, false);
+}
+
 /// Only with the MicroZinc target: the MiniZinc target lacks the library
 /// functions that objects in data use (`mzn_object_data_ids`)
 #[test]
