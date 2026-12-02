@@ -400,11 +400,13 @@ fn solve_object_reference_existence() {
 #[test]
 fn solve_object_class_indexed_output() {
 	check_solve("objects/20_class_indexed_output", false, false);
+	check_solve("objects/20_class_indexed_output", false, true);
 }
 
 #[test]
 fn solve_object_class_indexed_show() {
 	check_solve("objects/21_class_indexed_show", false, false);
+	check_solve("objects/21_class_indexed_show", false, true);
 }
 
 #[test]
@@ -416,25 +418,31 @@ fn solve_object_class_name_attribute() {
 fn solve_object_data_dzn() {
 	let name = "objects/15_data_objects";
 	check_solve_with_data(name, &[fixture(name, "dzn")], false, false);
+	check_solve_with_data(name, &[fixture(name, "dzn")], false, true);
 }
 
 #[test]
 fn solve_object_data_json() {
 	let name = "objects/15_data_objects";
 	check_solve_with_data(name, &[fixture(name, "json")], false, false);
+	check_solve_with_data(name, &[fixture(name, "json")], false, true);
 }
 
 #[test]
 fn solve_object_data_mutual_references() {
 	let name = "objects/16_data_mutual_references";
 	check_solve_with_data(name, &[fixture(name, "dzn")], false, false);
+	check_solve_with_data(name, &[fixture(name, "dzn")], false, true);
 }
 
 #[test]
 fn solve_object_data_without_ids() {
 	let name = "objects/19_data_without_ids";
-	check_solve_with_data(name, &[fixture(name, "dzn")], false, false);
-	check_solve_with_data(name, &[fixture(name, "json")], false, false);
+	for data in ["dzn", "json"] {
+		for target_minizinc in [false, true] {
+			check_solve_with_data(name, &[fixture(name, data)], false, target_minizinc);
+		}
+	}
 }
 
 #[test]
@@ -503,9 +511,7 @@ fn solve_object_data_missing() {
 }
 
 /// The compiled model itself reads data under the user's names, and has the
-/// object helpers it uses, so plain `minizinc` runs it. The helpers use builtins
-/// that MiniZinc declares in arg_val.mzn, which only globals.mzn includes, so
-/// that file is included until MiniZinc's standard library declares them.
+/// object helpers it uses, so plain `minizinc` runs it
 #[test]
 fn compile_object_data_then_minizinc() {
 	let name = "objects/15_data_objects";
@@ -524,12 +530,9 @@ fn compile_object_data_then_minizinc() {
 		String::from_utf8_lossy(&output.stderr),
 	);
 
-	let arg_val = dir.join("include_arg_val.mzn");
-	std::fs::write(&arg_val, "include \"arg_val.mzn\";\n").unwrap();
 	let output = Command::new("minizinc")
 		.args(["--solver", "gecode"])
 		.arg(dir.join("model.shackle.mzn"))
-		.arg(arg_val)
 		.arg(fixture(name, "dzn"))
 		.output()
 		.unwrap();
@@ -734,12 +737,12 @@ fn solve_object_no_free_attributes() {
 	check_solve("objects/50_no_free_attributes", true, false);
 }
 
-/// Only with the MicroZinc target: the MiniZinc target lacks the library
-/// functions that objects in data use (`mzn_object_data_ids`)
 #[test]
 fn solve_object_opt_root_data() {
 	let name = "objects/41_opt_root_data";
 	for data in ["dzn", "json"] {
-		check_solve_with_data(name, &[fixture(name, data)], false, false);
+		for target_minizinc in [false, true] {
+			check_solve_with_data(name, &[fixture(name, data)], false, target_minizinc);
+		}
 	}
 }

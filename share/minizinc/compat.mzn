@@ -83,31 +83,6 @@ function array [int] of any $T: mzn_slice_internal(
 	array [int] of set of int: i,
 ) = slice_1d(x, i, 1..product (s in i) (card(s)));
 
-function tuple(set of $$E): index_sets(array [$$E] of any $U: x) = (index_set(x),);
-function tuple(set of $$E, set of $$F): index_sets(array [$$E, $$F] of any $U: x) = (
-	index_set_1of2(x),
-	index_set_2of2(x),
-);
-function tuple(set of $$E, set of $$F, set of $$G): index_sets(
-	array [$$E, $$F, $$G] of any $U: x,
-) = (index_set_1of3(x), index_set_2of3(x), index_set_3of3(x));
-function tuple(set of $$E, set of $$F, set of $$G, set of $$H): index_sets(
-	array [$$E, $$F, $$G, $$H] of any $U: x,
-) = (index_set_1of4(x), index_set_2of4(x), index_set_3of4(x), index_set_4of4(x));
-function tuple(set of $$E, set of $$F, set of $$G, set of $$H, set of $$I): index_sets(
-	array [$$E, $$F, $$G, $$H, $$I] of any $U: x,
-) = (index_set_1of5(x), index_set_2of5(x), index_set_3of5(x), index_set_4of5(x), index_set_5of5(x));
-function tuple(set of $$E, set of $$F, set of $$G, set of $$H, set of $$I, set of $$J): index_sets(
-	array [$$E, $$F, $$G, $$H, $$I, $$J] of any $U: x,
-) = (
-	index_set_1of6(x),
-	index_set_2of6(x),
-	index_set_3of6(x),
-	index_set_4of6(x),
-	index_set_5of6(x),
-	index_set_6of6(x),
-);
-
 function array [$$E] of any $T: mzn_array_kd(tuple(set of $$E): idx, array [$U] of any $T: x) =
 	array1d(idx.1, x);
 function array [$$E, $$F] of any $T: mzn_array_kd(
