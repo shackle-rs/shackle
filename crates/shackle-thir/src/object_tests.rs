@@ -273,6 +273,13 @@ fn object_var_opt_new_beside_par_root_compiles() {
 	check_snapshot("var_opt_new_beside_par_root");
 }
 
+// Var roots of classes without free attributes (none, or only computed ones):
+// their `_storage` is defined as empty records rather than left to data.
+#[test]
+fn object_var_roots_no_free_attributes_compiles() {
+	check_snapshot("var_roots_no_free_attributes");
+}
+
 // The singular `var new A` counterpart of the test above: a class-typed field
 // (`set of new B: children`) plus a computed attribute (`int: nChildren =
 // card(children)`). A's class-typed field is a `<B>_potential` identity held in
