@@ -350,6 +350,12 @@ fn solve_opt_set_var() {
 }
 
 #[test]
+fn solve_opt_set_par() {
+	check_solve("opt_set_par", false, false);
+	check_solve("opt_set_par", false, true);
+}
+
+#[test]
 fn solve_show_one_tuple() {
 	check_solve("show_one_tuple", false, false);
 	check_solve("show_one_tuple", false, true);

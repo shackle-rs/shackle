@@ -448,16 +448,22 @@ impl<'a, 'db, Src: Marker, Dst: Marker> TopDownTyper<'a, 'db, Dst, Src> {
 								.unwrap(),
 						)
 					}),
-				)
+				);
+				// The literal itself still needs coercing to an opt set
+				return ty.opt(db) != Some(OptType::Opt);
 			}
-			ExpressionData::SetComprehension(c) => self.insert(
-				db,
-				&*c.template,
-				ty.elem_ty(db)
-					.unwrap()
-					.with_inst(db, ty.inst(db).unwrap())
-					.unwrap(),
-			),
+			ExpressionData::SetComprehension(c) => {
+				self.insert(
+					db,
+					&*c.template,
+					ty.elem_ty(db)
+						.unwrap()
+						.with_inst(db, ty.inst(db).unwrap())
+						.unwrap(),
+				);
+				// The comprehension itself still needs coercing to an opt set
+				return ty.opt(db) != Some(OptType::Opt);
+			}
 			ExpressionData::IfThenElse(ite) => self.extend(
 				db,
 				ite.branches
@@ -697,6 +703,25 @@ mod tests {
     opt record(int: a): r = if true then val2opt((a: 1)) else let {
       opt record(int: a): _DECL_3 = <>;
     } in _DECL_3 endif;
+    solve satisfy;
+"#]),
+		)
+	}
+
+	#[test]
+	fn test_top_down_type_opt_set_literal() {
+		// The elements get the set's element type, and the set is made optional
+		check_no_stdlib(
+			Transform::TopDownType,
+			r#"
+					function opt $T: val2opt($T: x);
+					opt set of int: s = {1, 2};
+					opt set of int: t = {i | i in [1, 2]};
+					"#,
+			expect!([r#"
+    function opt $T: val2opt($T: x);
+    opt set of int: s = val2opt({1, 2});
+    opt set of int: t = val2opt({i | i in [1, 2]});
     solve satisfy;
 "#]),
 		)
