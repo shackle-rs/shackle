@@ -124,15 +124,28 @@ impl<'db, Dst: Marker, Src: Marker> Folder<'_, 'db, Dst, Src> for OptEraser<'db,
 			&& d.ty().opt(db) == Some(OptType::Opt)
 		{
 			// Cannot leave domain in tuple type-inst
+			let origin = e.origin();
 			let dom = self.fold_expression(db, model, e);
 			let dom_decl = Declaration::from_expression(db, false, dom);
-			let dom_idx = self.model.add_declaration(Item::new(dom_decl, e.origin()));
-			let opt_var = self.create_opt_var(
+			let dom_idx = self.model.add_declaration(Item::new(dom_decl, origin));
+			let dom = Expression::new(db, &self.model, origin, dom_idx);
+			// The value of an absent variable is in its domain too
+			let deopt = Domain::bounded(
 				db,
-				e.origin(),
-				declaration.ty(),
-				Some(Expression::new(db, &self.model, e.origin(), dom_idx)),
+				origin,
+				VarType::Var,
+				OptType::NonOpt,
+				Expression::new(
+					db,
+					&self.model,
+					origin,
+					LookupCall {
+						function: self.ids.functions.mzn_opt_domain.into(),
+						arguments: vec![dom.clone()],
+					},
+				),
 			);
+			let opt_var = self.create_opt_var(db, origin, deopt, Some(dom));
 			declaration.set_definition(Expression::new(
 				db,
 				&self.model,
@@ -145,13 +158,33 @@ impl<'db, Dst: Marker, Src: Marker> Folder<'_, 'db, Dst, Src> for OptEraser<'db,
 		} else if variable
 			&& d.ty().inst(db) == Some(VarType::Var)
 			&& d.ty().opt(db) == Some(OptType::Opt)
+			&& let DomainData::Set(element, _) = &**d.domain()
+		{
+			// A set variable keeps its element domain, which the value of an
+			// absent set, `{}`, is in (the cardinality is a constraint by now)
+			let origin = d.domain().origin();
+			let element = self.fold_domain(db, model, element);
+			let deopt = Domain::set(db, origin, VarType::Var, OptType::NonOpt, element);
+			let opt_var = self.create_opt_var(db, origin, deopt, None);
+			declaration.set_definition(opt_var);
+		} else if variable
+			&& d.ty().inst(db) == Some(VarType::Var)
+			&& d.ty().opt(db) == Some(OptType::Opt)
 			&& matches!(
 				d.ty().lookup(db),
 				TyData::Boolean(..) | TyData::Integer(..) | TyData::Float(..)
 			) {
 			// A variable without a domain: its value when absent is still fixed
 			let origin = d.domain().origin();
-			let opt_var = self.create_opt_var(db, origin, declaration.ty(), None);
+			let deopt = Domain::unbounded(
+				db,
+				origin,
+				declaration
+					.ty()
+					.fields(db)
+					.expect("an erased optional value is a tuple")[1],
+			);
+			let opt_var = self.create_opt_var(db, origin, deopt, None);
 			declaration.set_definition(opt_var);
 		}
 		declaration
@@ -346,43 +379,19 @@ impl<'db, Dst: Marker, Src: Marker> Folder<'_, 'db, Dst, Src> for OptEraser<'db,
 }
 
 impl<'db, Src: Marker, Dst: Marker> OptEraser<'db, Dst, Src> {
-	/// The erased form `(occurs, value)` of an optional variable of the erased
-	/// type `ty`, with the domain `domain` if it has one. `mzn_opt_channel`
-	/// fixes `value` when the variable is absent (and, with a domain that
-	/// lacks that value, makes `value` decide whether it occurs).
+	/// The erased form `(occurs, value)` of an optional variable, where `value`
+	/// has the domain `deopt`. `mzn_opt_channel` fixes `value` when the variable
+	/// is absent (and, with the variable's domain `domain` if that lacks this
+	/// value, makes `value` decide whether it occurs).
 	fn create_opt_var(
 		&mut self,
 		db: &'db dyn Db,
 		origin: Origin<'db>,
-		ty: Ty<'db>,
+		deopt: Domain<'db, Dst>,
 		domain: Option<Expression<'db, Dst>>,
 	) -> Expression<'db, Dst> {
 		let occurs_decl = Declaration::new(false, Domain::unbounded(db, origin, self.tys.var_bool));
-		let deopt_decl = Declaration::new(
-			false,
-			match &domain {
-				Some(domain) => Domain::bounded(
-					db,
-					origin,
-					VarType::Var,
-					OptType::NonOpt,
-					Expression::new(
-						db,
-						&self.model,
-						origin,
-						LookupCall {
-							function: self.ids.functions.mzn_opt_domain.into(),
-							arguments: vec![domain.clone()],
-						},
-					),
-				),
-				None => Domain::unbounded(
-					db,
-					origin,
-					ty.fields(db).expect("an erased optional value is a tuple")[1],
-				),
-			},
-		);
+		let deopt_decl = Declaration::new(false, deopt);
 		let tuple_ty = Ty::tuple(db, [occurs_decl.ty(), deopt_decl.ty()]);
 		let occurs = self.model.add_declaration(Item::new(occurs_decl, origin));
 		let deopt = self.model.add_declaration(Item::new(deopt_decl, origin));
@@ -594,6 +603,31 @@ mod tests {
     } in _DECL_16;
     } in occurs(mzn_default_partial(z, (true, false)));
     function var bool: g(tuple(var bool, var bool): w) = occurs(mzn_default_partial(w, (true, false)));
+    solve satisfy;
+"#]],
+		);
+	}
+
+	/// A set variable keeps its element domain, which the value of an absent
+	/// set, `{}`, is in
+	#[test]
+	fn test_option_type_erasure_set_variable() {
+		check_no_stdlib(
+			vec![Transform::TopDownType, Transform::EraseOpt],
+			r#"
+				function any $T: mzn_default_partial(any $T: x, any $T: y);
+				predicate mzn_opt_channel(var opt set of int: x);
+				var opt set of {1, 2, 3}: s;
+            "#,
+			expect![[r#"
+    function any $T: mzn_default_partial(any $T: x, any $T: y);
+    predicate mzn_opt_channel(tuple(var bool, var set of int): x);
+    tuple(var bool, var set of int): s = let {
+      var bool: _DECL_4;
+      var set of {1, 2, 3}: _DECL_5;
+      tuple(var bool, var set of int): _DECL_6 = (_DECL_4, _DECL_5);
+      constraint mzn_opt_channel(_DECL_6);
+    } in _DECL_6;
     solve satisfy;
 "#]],
 		);
