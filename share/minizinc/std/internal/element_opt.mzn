@@ -1,4 +1,6 @@
 % Optional array access
+function opt $T: '[]'(array [$$E] of $T: x, opt $$E: idx) :: mzn_inline_call_by_name =
+	shackle_element_opt_dispatch(x, idx);
 function opt $T: '[]'(array [$$E] of $T: x, tuple(opt $$E): idx) :: mzn_inline_call_by_name =
 	shackle_element_opt_dispatch(x, idx.1);
 function opt $T: '[]'(array [$$E, $$F] of $T: x, tuple(opt $$E, opt $$F): idx)
@@ -18,6 +20,8 @@ function opt $T: '[]'(
 	tuple(opt $$E, opt $$F, opt $$G, opt $$H, opt $$I, opt $$J): idx,
 ) :: mzn_inline_call_by_name = shackle_element_opt_dispatch(x, idx);
 
+function opt $T: '[]'(array [$$E] of opt $T: x, opt $$E: idx) :: mzn_inline_call_by_name =
+	shackle_element_opt_dispatch(x, idx);
 function opt $T: '[]'(array [$$E] of opt $T: x, tuple(opt $$E): idx) :: mzn_inline_call_by_name =
 	shackle_element_opt_dispatch(x, idx.1);
 function opt $T: '[]'(array [$$E, $$F] of opt $T: x, tuple(opt $$E, opt $$F): idx)
