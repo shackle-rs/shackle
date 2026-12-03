@@ -356,6 +356,19 @@ fn solve_opt_set_par() {
 }
 
 #[test]
+fn solve_opt_set_cardinality() {
+	check_solve("opt_set_cardinality", true, false);
+	check_solve("opt_set_cardinality", true, true);
+}
+
+/// Only with the MicroZinc target: MiniZinc's parser rejects the cardinality of
+/// a par opt set (`docs/repro-par-opt-set-cardinality.mzn`)
+#[test]
+fn solve_opt_set_domain_violation() {
+	check_solve("opt_set_domain_violation", false, false);
+}
+
+#[test]
 fn solve_show_one_tuple() {
 	check_solve("show_one_tuple", false, false);
 	check_solve("show_one_tuple", false, true);
