@@ -32,6 +32,9 @@ predicate mzn_opt_channel(var opt int: x) =
 	let { any: (bx, dx) = mzn_destruct_opt(x) } in bx \/ dx = 0;
 predicate mzn_opt_channel(var opt float: x) =
 	let { any: (bx, dx) = mzn_destruct_opt(x) } in bx \/ dx = 0.0;
+% A set variable keeps its domain, as it has the value of an absent set, `{}`
+predicate mzn_opt_channel(var opt set of int: x) =
+	let { any: (bx, dx) = mzn_destruct_opt(x) } in bx \/ dx = {};
 function set of int: mzn_opt_domain(set of int: s) = s union {0};
 function set of float: mzn_opt_domain(set of float: s) = s union {0.0};
 

@@ -344,6 +344,12 @@ fn solve_opt_absent_once() {
 }
 
 #[test]
+fn solve_opt_set_var() {
+	check_solve("opt_set_var", true, false);
+	check_solve("opt_set_var", true, true);
+}
+
+#[test]
 fn solve_show_one_tuple() {
 	check_solve("show_one_tuple", false, false);
 	check_solve("show_one_tuple", false, true);
