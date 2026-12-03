@@ -224,6 +224,11 @@ fn solve_opt_array_output() {
 }
 
 #[test]
+fn solve_par_optional_array_index() {
+	check_solve("par_optional_array_index", false, false);
+}
+
+#[test]
 fn solve_opt_bool_array() {
 	check_solve("opt_bool_array", false, false);
 }
