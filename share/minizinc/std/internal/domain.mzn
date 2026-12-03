@@ -17,6 +17,13 @@ test mzn_domain_constraint(string: name, set of $$E: x, set of $$E: s) :: mzn_in
 		mzn_var_dom(enum2int(x), enum2int(s)),
 		"the type-inst of '" ++ name ++ "' is \(s), but is assigned the value \(x).",
 	);
+test mzn_domain_constraint(string: name, opt set of $$E: x, set of $$E: s)
+	:: mzn_inline_call_by_name =
+	mzn_assert_warn(
+		"domain",
+		mzn_var_dom(enum2int(x), enum2int(s)),
+		"the type-inst of '" ++ name ++ "' is \(s), but is assigned the value \(x).",
+	);
 test mzn_domain_constraint(string: name, float: x, set of float: s) :: mzn_inline_call_by_name =
 	mzn_assert_warn(
 		"domain",
@@ -48,12 +55,24 @@ test mzn_card_constraint(string: name, set of $T: x, set of int: cardinality)
 	);
 predicate mzn_card_constraint(string: name, var set of $$T: x, set of int: cardinality)
 	:: mzn_inline_call_by_name = card(x) in cardinality;
+test mzn_card_constraint(string: name, opt set of $T: x, set of int: cardinality)
+	:: mzn_inline_call_by_name =
+	let {
+		any: (bx, dx) = mzn_destruct_opt(x);
+	} in not bx \/ mzn_card_constraint(name, dx, cardinality);
+predicate mzn_card_constraint(string: name, var opt set of $$T: x, set of int: cardinality)
+	:: mzn_inline_call_by_name =
+	let {
+		any: (bx, dx) = mzn_destruct_opt(x);
+	} in not bx \/ mzn_card_constraint(name, dx, cardinality);
 
 predicate mzn_domain_constraint(string: name, var $$E: x, set of $$E: s)
 	 :: mzn_inline_call_by_name = mzn_var_dom(enum2int(x), enum2int(s));
 predicate mzn_domain_constraint(string: name, var opt $$E: x, set of $$E: s)
 	:: mzn_inline_call_by_name = mzn_var_dom(enum2int(x), enum2int(s));
 predicate mzn_domain_constraint(string: name, var set of $$E: x, set of $$E: s)
+	:: mzn_inline_call_by_name = mzn_var_dom(enum2int(x), enum2int(s));
+predicate mzn_domain_constraint(string: name, var opt set of $$E: x, set of $$E: s)
 	:: mzn_inline_call_by_name = mzn_var_dom(enum2int(x), enum2int(s));
 predicate mzn_domain_constraint(string: name, var float: x, set of float: s)
 	:: mzn_inline_call_by_name = mzn_var_dom(x, s);
@@ -72,6 +91,8 @@ predicate mzn_var_dom(var opt int: x, set of int: s) =
 test mzn_var_dom(set of int: x, set of int: s) = x subset s;
 predicate mzn_var_dom(var set of int: x, set of int: s) =
 	if has_ub_set(x) /\ ub(x) subset s then true else x subset s endif;
+test mzn_var_dom(opt set of int: x, set of int: s) = absent(x) \/ deopt(x) subset s;
+predicate mzn_var_dom(var opt set of int: x, set of int: s) = mzn_var_dom(mzn_destruct_opt(x).2, s);
 
 test mzn_var_dom(array [int] of int: x, set of int: d) = forall (x_i in x) (mzn_var_dom(x_i, d));
 predicate mzn_var_dom(array [int] of var int: x, set of int: d) =

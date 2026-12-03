@@ -1,0 +1,7 @@
+% WARNING: the type-inst of 'u' is 1..3, but is assigned the value {1, 4}.
+% WARNING: undefined result becomes false in Boolean context
+  (constraint in let failed)
+% WARNING: undefined result becomes false in Boolean context
+  (constraint in let failed)
+% WARNING: model inconsistency detected: expression evaluated to false
+=====UNSATISFIABLE=====
