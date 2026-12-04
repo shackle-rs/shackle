@@ -37,6 +37,14 @@ function var $$T: shackle_element(array [$$E] of var $$T: x, var $$E: idx) =
 		var index_set(x): idx2 =
 			mzn_totalise(mzn_array_access_valid(x, idx), idx, min(index_set(x)));
 	} in shackle_element_t(x, idx2);
+function var set of $$T: shackle_element_t(array [$$E] of var set of $$T: x, var $$E: idx)
+	:: promise_total =
+	to_enum_internal(enum_of(x), shackle_element_t(index2int(enum2int(x)), enum2int(idx)));
+function var set of $$T: shackle_element(array [$$E] of var set of $$T: x, var $$E: idx) =
+	let {
+		var index_set(x): idx2 =
+			mzn_totalise(mzn_array_access_valid(x, idx), idx, min(index_set(x)));
+	} in shackle_element_t(x, idx2);
 function var $T: shackle_element(array [$$E] of var $T: x, tuple(var $$E): idx) =
 	shackle_element(x, idx.1);
 
