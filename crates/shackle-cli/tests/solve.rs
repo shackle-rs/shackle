@@ -356,6 +356,12 @@ fn solve_opt_set_par() {
 }
 
 #[test]
+fn solve_enum_set_element() {
+	check_solve("enum_set_element", true, false);
+	check_solve("enum_set_element", true, true);
+}
+
+#[test]
 fn solve_opt_set_cardinality() {
 	check_solve("opt_set_cardinality", true, false);
 	check_solve("opt_set_cardinality", true, true);
