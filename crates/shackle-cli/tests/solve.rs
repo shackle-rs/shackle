@@ -362,6 +362,18 @@ fn solve_enum_set_element() {
 }
 
 #[test]
+fn solve_var_index_2d() {
+	check_solve("var_index_2d", true, false);
+	check_solve("var_index_2d", true, true);
+}
+
+#[test]
+fn solve_var_index_nd() {
+	check_solve("var_index_nd", true, false);
+	check_solve("var_index_nd", true, true);
+}
+
+#[test]
 fn solve_opt_set_cardinality() {
 	check_solve("opt_set_cardinality", true, false);
 	check_solve("opt_set_cardinality", true, true);
