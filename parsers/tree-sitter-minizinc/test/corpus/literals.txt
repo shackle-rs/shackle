@@ -77,16 +77,12 @@ more = [<>, <>, 1, _];
 Record
 ======
 
-empty = ();
 single = (a: 1);
 double = (a: 1, b: 2);
 
 ---
 
 (source_file
-  (assignment
-    (identifier)
-    (record_literal))
   (assignment
     (identifier)
     (record_literal
@@ -420,6 +416,7 @@ escaped_string = "\t\n";
 Tuple
 =====
 
+empty = ();
 one = (<>,);
 two = (1, "foo");
 three = (2.5, true, <>);
@@ -429,6 +426,9 @@ nested = (1, (2, (4, 5)), 6);
 ---
 
 (source_file
+  (assignment
+    (identifier)
+    (tuple_literal))
   (assignment
     (identifier)
     (tuple_literal

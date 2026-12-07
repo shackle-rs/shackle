@@ -560,10 +560,14 @@ impl<'db, T: Marker> ExpressionBuilder<'db, T> for RecordLiteral<'db, T> {
 	fn build(
 		self,
 		db: &'db dyn Db,
-		_model: &Model<'db, T>,
+		model: &Model<'db, T>,
 		origin: Origin<'db>,
 	) -> Expression<'db, T> {
 		let RecordLiteral(items) = &self;
+		if items.is_empty() {
+			// There are no empty records: `()` is the empty tuple
+			return TupleLiteral(Vec::new()).build(db, model, origin);
+		}
 		let ty = Ty::record(db, items.iter().map(|(i, e)| (*i, e.ty())));
 		Expression::new_unchecked(ty, self, origin)
 	}

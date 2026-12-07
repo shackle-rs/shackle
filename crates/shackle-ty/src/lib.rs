@@ -125,6 +125,9 @@ impl<'db> Ty<'db> {
 	}
 
 	/// Create a record type
+	///
+	/// There are no empty records: a record with no fields is the empty tuple
+	/// `tuple()`, the identity of record merging.
 	pub fn record(
 		db: &'db dyn Db,
 		fields: impl IntoIterator<Item = (impl Into<InternedString<'db>>, Ty<'db>)>,
@@ -133,6 +136,9 @@ impl<'db> Ty<'db> {
 			.into_iter()
 			.map(|(i, t)| (i.into(), t))
 			.collect::<Vec<_>>();
+		if fields.is_empty() {
+			return Ty::tuple(db, []);
+		}
 		fields.sort_by_key(|(i, _)| i.lookup(db));
 		Ty::new(
 			db,

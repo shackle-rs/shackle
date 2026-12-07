@@ -164,6 +164,10 @@ impl<'db, T: Marker> Domain<'db, T> {
 		fields: impl IntoIterator<Item = (Identifier<'db>, Domain<'db, T>)>,
 	) -> Self {
 		let fields = fields.into_iter().collect::<Vec<_>>();
+		if fields.is_empty() {
+			// There are no empty records: `record()` is the empty tuple
+			return Domain::tuple(db, origin, opt, []);
+		}
 		let ty = Ty::record(db, fields.iter().map(|(i, d)| (*i, d.ty()))).with_opt(db, opt);
 		Self {
 			ty,

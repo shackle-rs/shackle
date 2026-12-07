@@ -14,6 +14,7 @@ use shackle_hir::{
 };
 use shackle_ty::{Ty, TyData};
 
+use super::class_data_fields;
 use crate::{
 	lower::{ItemCollector, expression::ExpressionCollector},
 	*,
@@ -880,9 +881,7 @@ impl<'db> ItemCollector<'db> {
 				// Par-inlined nested storage: A's record holds `b: record(...)`
 				// (the child's fields inlined). Projecting `(i).b` gives the
 				// child record — the existing path is correct.
-				Some(ra) if matches!(ra.ty().lookup(self.db), TyData::Record(_, _)) => {
-					record_access
-				}
+				Some(ra) if class_data_fields(self.db, ra.ty()).is_some() => record_access,
 				// Identity-typed nested storage: A's record holds
 				// `b: var <child>_potential` (the child identity). Projecting
 				// `(i).b` would produce an array of identities, not records,

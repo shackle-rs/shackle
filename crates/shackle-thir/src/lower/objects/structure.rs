@@ -20,6 +20,7 @@ use rustc_hash::FxHashSet;
 use shackle_hir::{Item, ids::PatternRef};
 use shackle_ty::{Ty, TyData};
 
+use super::class_data_fields;
 use crate::{lower::ItemCollector, *};
 
 /// The structure of one inputs declaration
@@ -125,25 +126,25 @@ impl<'db> ItemCollector<'db> {
 	/// The type of the structure of a value of type `ty`, a `class` input
 	/// record or an array of them
 	fn structure_ty(&self, class: PatternRef<'db>, ty: Ty<'db>) -> Ty<'db> {
+		if let Some((_, fields)) = class_data_fields(self.db, ty) {
+			let fields = self
+				.structure_fields(class)
+				.into_iter()
+				.filter_map(|(field, child)| {
+					let (_, ty) = fields.iter().find(|(name, _)| *name == field.0)?;
+					Some((field.0, self.structure_ty(child, *ty)))
+				})
+				.collect::<Vec<_>>();
+			return if fields.is_empty() {
+				Ty::par_bool(self.db)
+			} else {
+				Ty::record(self.db, fields)
+			};
+		}
 		match ty.lookup(self.db) {
 			TyData::Array { dim, element, .. } => {
 				Ty::array(self.db, *dim, self.structure_ty(class, *element))
 					.expect("an array of structures")
-			}
-			TyData::Record(_, fields) => {
-				let fields = self
-					.structure_fields(class)
-					.into_iter()
-					.filter_map(|(field, child)| {
-						let (_, ty) = fields.iter().find(|(name, _)| *name == field.0)?;
-						Some((field.0, self.structure_ty(child, *ty)))
-					})
-					.collect::<Vec<_>>();
-				if fields.is_empty() {
-					Ty::par_bool(self.db)
-				} else {
-					Ty::record(self.db, fields)
-				}
 			}
 			// The element of an empty array, `[]`
 			_ => ty,

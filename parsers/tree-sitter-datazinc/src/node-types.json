@@ -386,7 +386,7 @@
     "fields": {
       "member": {
         "multiple": true,
-        "required": false,
+        "required": true,
         "types": [
           {
             "type": "record_member",
@@ -485,7 +485,7 @@
     "fields": {
       "member": {
         "multiple": true,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "_expression",

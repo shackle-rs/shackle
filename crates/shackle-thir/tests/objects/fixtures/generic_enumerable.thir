@@ -1,5 +1,5 @@
 enum A_potential = {};
-array [int] of record(): A_objects = [];
+array [int] of tuple(): A_objects = [];
 set of A_potential: A = {};
 array [A_potential] of string: A_ids = [];
 set of A_potential: A_data_objects = {};

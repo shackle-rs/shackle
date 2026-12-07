@@ -392,6 +392,12 @@ fn solve_var_opt_enum_index() {
 }
 
 #[test]
+fn solve_empty_tuple() {
+	check_solve("empty_tuple", true, false);
+	check_solve("empty_tuple", true, true);
+}
+
+#[test]
 fn solve_opt_set_cardinality() {
 	check_solve("opt_set_cardinality", true, false);
 	check_solve("opt_set_cardinality", true, true);
@@ -690,11 +696,13 @@ fn solve_object_reference_into_same_data_children() {
 #[test]
 fn solve_object_empty_record_data() {
 	check_solve("objects/32_empty_record_data", false, false);
+	check_solve("objects/32_empty_record_data", false, true);
 }
 
 #[test]
 fn solve_object_var_existence_in_par_child() {
 	check_solve("objects/33_var_existence_in_par_child", false, false);
+	check_solve("objects/33_var_existence_in_par_child", false, true);
 }
 
 #[test]
@@ -803,11 +811,18 @@ fn solve_object_subclass_set_as_superclass() {
 	check_solve("objects/46_subclass_set_as_superclass", false, true);
 }
 
-/// Only with the MicroZinc target: the MiniZinc target can't print the empty
-/// record (A28)
+/// Only with the MicroZinc target: the MiniZinc target can't read back the
+/// class set of a `var opt new` root, a value of an enum whose members are
+/// constructor calls (`Tag_occ_0(1)`), which needs an evaluator
 #[test]
 fn solve_object_no_free_attributes() {
 	check_solve("objects/50_no_free_attributes", true, false);
+}
+
+#[test]
+fn solve_object_empty_superclass() {
+	check_solve("objects/51_empty_superclass", true, false);
+	check_solve("objects/51_empty_superclass", true, true);
 }
 
 #[test]

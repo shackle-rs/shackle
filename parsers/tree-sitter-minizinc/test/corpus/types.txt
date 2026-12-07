@@ -284,6 +284,8 @@ any $T: y;
 Tuple
 =====
 
+tuple(): empty;
+tuple(int): single;
 tuple(int, float): double;
 tuple(int, float, string): triple;
 tuple(array [int] of tuple(int, float), tuple(string, bool)): complex;
@@ -291,6 +293,14 @@ tuple(array [int] of tuple(int, float), tuple(string, bool)): complex;
 ---
 
 (source_file
+  (declaration
+    (tuple_type)
+    (identifier))
+  (declaration
+    (tuple_type
+      (type_base
+        (primitive_type)))
+    (identifier))
   (declaration
     (tuple_type
       (type_base

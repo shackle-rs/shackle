@@ -11,8 +11,9 @@ use shackle_hir::{
 	class_analysis::{LocalDomainSource, class_pattern_for},
 	ids::PatternRef,
 };
-use shackle_ty::{Ty, TyData};
+use shackle_ty::Ty;
 
+use super::class_data_fields;
 use crate::{lower::ItemCollector, *};
 
 impl<'db> ItemCollector<'db> {
@@ -94,7 +95,7 @@ impl<'db> ItemCollector<'db> {
 				// must be reconstructed into identities below, not read straight
 				// from the input.
 				!ty.walk(self.db)
-					.any(|t| matches!(t.lookup(self.db), TyData::Record(_, _)))
+					.any(|t| class_data_fields(self.db, t).is_some())
 			}
 			Some(_) => true,
 			None => false,

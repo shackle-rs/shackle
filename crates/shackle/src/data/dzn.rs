@@ -80,7 +80,13 @@ pub(crate) fn collect_dzn_value(
 			}
 		}
 		Expression::TupleLiteral(tup) => {
-			if let Type::Tuple(_, members) = ty {
+			if let Type::Record(_, elem_tys) = ty
+				&& tup.members().next().is_none()
+			{
+				// There are no empty records: `()` is the record without any of its
+				// (optional) fields
+				collect_dzn_record(file, val, ty, elem_tys, Vec::new())
+			} else if let Type::Tuple(_, members) = ty {
 				let len = tup.members().count();
 				if len != members.len() {
 					type_err(&format!("tuple literal of length {len}"))
@@ -98,52 +104,7 @@ pub(crate) fn collect_dzn_value(
 		}
 		Expression::RecordLiteral(r) => match ty {
 			Type::Record(_, elem_tys) => {
-				// Assume that the list of types is already sorted based on the identifiers
-				debug_assert!(elem_tys.iter().tuple_windows().all(|(a, b)| a.0 <= b.0));
-				// Sort the AST record literal based on the identifiers
-				let mut exprs = r
-					.members()
-					.sorted_by_key(|x| x.name().name(file.contents()).to_string())
-					.peekable();
-				// Now walk the types and expressions together. A key missing from the data is
-				// absent if its type is optional, and an error otherwise.
-				let mut vals = Vec::with_capacity(elem_tys.len());
-				for (name, elem_ty) in elem_tys.iter() {
-					let member = exprs.next_if(|expr| {
-						expr.name().name(file.contents()).as_ref() == name.as_ref()
-					});
-					let elem_val = match member {
-						Some(member) => collect_dzn_value(file, &member.value(), elem_ty)?,
-						None if elem_ty.is_opt() => ParserVal::Absent,
-						None => {
-							return Err(TypeMismatch {
-								src: file.clone(),
-								msg: format!("Expected '{}', but key '{}' was not found", ty, name),
-								span: val.cst_node().as_ref().byte_range().into(),
-							}
-							.into());
-						}
-					};
-					vals.push((name.clone(), elem_val));
-				}
-				// Check whether there are any additional remaining keys
-				let additional: Vec<RecordLiteralMember> = exprs.collect();
-				if !additional.is_empty() {
-					return Err(TypeMismatch {
-						src: file.clone(),
-						msg: format!(
-							"Expected '{}', but found the addition key{} {}",
-							ty,
-							if additional.len() > 1 { "s" } else { "" },
-							additional.iter().format_with(", ", |key, f| {
-								f(&format_args!("'{}'", key.name().name(file.contents())))
-							})
-						),
-						span: val.cst_node().as_ref().byte_range().into(),
-					}
-					.into());
-				}
-				Ok(ParserVal::Record(vals))
+				collect_dzn_record(file, val, ty, elem_tys, r.members().collect())
 			}
 			_ => type_err("a record literal"),
 		},
@@ -506,6 +467,62 @@ pub(crate) fn collect_dzn_value(
 		}
 		_ => unreachable!(), // Should not be accepted by the parser
 	}
+}
+
+/// Convert the members of a DZN record literal (none for `()`) into a record
+/// value of type `ty`, whose fields are `elem_tys`. A field missing from the
+/// data is absent if its type is optional, and an error otherwise.
+fn collect_dzn_record(
+	file: &SourceFile,
+	val: &Expression,
+	ty: &Type,
+	elem_tys: &[(Arc<str>, Type)],
+	members: Vec<RecordLiteralMember>,
+) -> Result<ParserVal, Error> {
+	// Assume that the list of types is already sorted based on the identifiers
+	debug_assert!(elem_tys.iter().tuple_windows().all(|(a, b)| a.0 <= b.0));
+	// Sort the AST record literal based on the identifiers
+	let mut exprs = members
+		.into_iter()
+		.sorted_by_key(|x| x.name().name(file.contents()).to_string())
+		.peekable();
+	// Now walk the types and expressions together
+	let mut vals = Vec::with_capacity(elem_tys.len());
+	for (name, elem_ty) in elem_tys.iter() {
+		let member =
+			exprs.next_if(|expr| expr.name().name(file.contents()).as_ref() == name.as_ref());
+		let elem_val = match member {
+			Some(member) => collect_dzn_value(file, &member.value(), elem_ty)?,
+			None if elem_ty.is_opt() => ParserVal::Absent,
+			None => {
+				return Err(TypeMismatch {
+					src: file.clone(),
+					msg: format!("Expected '{}', but key '{}' was not found", ty, name),
+					span: val.cst_node().as_ref().byte_range().into(),
+				}
+				.into());
+			}
+		};
+		vals.push((name.clone(), elem_val));
+	}
+	// Check whether there are any additional remaining keys
+	let additional: Vec<RecordLiteralMember> = exprs.collect();
+	if !additional.is_empty() {
+		return Err(TypeMismatch {
+			src: file.clone(),
+			msg: format!(
+				"Expected '{}', but found the addition key{} {}",
+				ty,
+				if additional.len() > 1 { "s" } else { "" },
+				additional.iter().format_with(", ", |key, f| {
+					f(&format_args!("'{}'", key.name().name(file.contents())))
+				})
+			),
+			span: val.cst_node().as_ref().byte_range().into(),
+		}
+		.into());
+	}
+	Ok(ParserVal::Record(vals))
 }
 
 impl EnumInner {
@@ -957,6 +974,25 @@ mod tests {
 		};
 		check_error("(b: \"x\")", "key 'a' was not found");
 		check_error("(a: 1, d: 2)", "found the addition key 'd'");
+		check_error("()", "key 'a' was not found");
+	}
+
+	#[test]
+	fn test_parse_empty_tuple() {
+		check_serialization(
+			"()",
+			&Type::Tuple(OptType::NonOpt, Arc::new([])),
+			&expect!("()"),
+		);
+		// There are no empty records: `()` is a record without its optional fields
+		check_serialization(
+			"()",
+			&Type::Record(
+				OptType::NonOpt,
+				Arc::new([("id".into(), Type::String(OptType::Opt))]),
+			),
+			&expect!("(id: <>)"),
+		);
 	}
 
 	#[test]
