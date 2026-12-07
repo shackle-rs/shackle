@@ -55,7 +55,12 @@ function var $T: shackle_element(array [$$E, $$F] of var $T: x, tuple(var $$E, v
 	elseif is_fixed(idx.2) then
 		shackle_element(x[.., fix(idx.2)], idx.1)
 	else
-		shackle_element(index2int(x), (enum2int(idx.1), enum2int(idx.2)))
+		let {
+			any: idx_set = index_sets(x);
+			var bool: valid = mzn_array_access_valid(x, idx);
+			var idx_set.1: idx1 = mzn_totalise(valid, idx.1, min(idx_set.1));
+			var idx_set.2: idx2 = mzn_totalise(valid, idx.2, min(idx_set.2));
+		} in shackle_element_t(x, (idx1, idx2))
 	endif;
 function var $$T: shackle_element(array [$$E, $$F] of var $$T: x, tuple(var $$E, var $$F): idx) =
 	if is_fixed(idx.1) then
@@ -63,10 +68,12 @@ function var $$T: shackle_element(array [$$E, $$F] of var $$T: x, tuple(var $$E,
 	elseif is_fixed(idx.2) then
 		shackle_element(x[.., fix(idx.2)], idx.1)
 	else
-		to_enum_internal(
-			enum_of(x),
-			shackle_element(index2int(enum2int(x)), (enum2int(idx.1), enum2int(idx.2))),
-		)
+		let {
+			any: idx_set = index_sets(x);
+			var bool: valid = mzn_array_access_valid(x, idx);
+			var idx_set.1: idx1 = mzn_totalise(valid, idx.1, min(idx_set.1));
+			var idx_set.2: idx2 = mzn_totalise(valid, idx.2, min(idx_set.2));
+		} in shackle_element_t(x, (idx1, idx2))
 	endif;
 
 % 2D var array access known to be total
@@ -97,6 +104,36 @@ function var $T: shackle_element_t(array [$$E, $$F] of var $T: x, tuple(var $$E,
 	endif;
 function var $$T: shackle_element_t(array [$$E, $$F] of var $$T: x, tuple(var $$E, var $$F): idx)
 	:: promise_total =
+	if is_fixed(idx.1) then
+		let {
+			any: idx_set = index_sets(x);
+		} in shackle_element_t(
+			array1d(
+				idx_set.2,
+				mzn_slice_internal(x, [{enum2int(fix(idx.1))}, enum2int(idx_set.2)]),
+			),
+			idx.2,
+		)
+	elseif is_fixed(idx.2) then
+		let {
+			any: idx_set = index_sets(x);
+		} in shackle_element_t(
+			array1d(
+				idx_set.1,
+				mzn_slice_internal(x, [enum2int(idx_set.1), {enum2int(fix(idx.2))}]),
+			),
+			idx.1,
+		)
+	else
+		to_enum_internal(
+			enum_of(x),
+			shackle_element_t(index2int(enum2int(x)), (enum2int(idx.1), enum2int(idx.2))),
+		)
+	endif;
+function var set of $$T: shackle_element_t(
+	array [$$E, $$F] of var set of $$T: x,
+	tuple(var $$E, var $$F): idx,
+) :: promise_total =
 	if is_fixed(idx.1) then
 		let {
 			any: idx_set = index_sets(x);
@@ -206,7 +243,6 @@ test mzn_fixed_array_access_valid(
 test mzn_fixed_array_access_valid(
 	array [$$E, $$F, $$G, $$H] of any $T: x,
 	tuple(var $$E, var $$F, var $$G, var $$H): idx,
-	tuple(int, int, int, int): n,
 ) =
 	let {
 		any: idx_set = index_sets(x);
@@ -218,7 +254,6 @@ test mzn_fixed_array_access_valid(
 test mzn_fixed_array_access_valid(
 	array [$$E, $$F, $$G, $$H, $$I] of any $T: x,
 	tuple(var $$E, var $$F, var $$G, var $$H, var $$I): idx,
-	tuple(int, int, int, int, int): n,
 ) =
 	let {
 		any: idx_set = index_sets(x);
@@ -231,7 +266,6 @@ test mzn_fixed_array_access_valid(
 test mzn_fixed_array_access_valid(
 	array [$$E, $$F, $$G, $$H, $$I, $$J] of any $T: x,
 	tuple(var $$E, var $$F, var $$G, var $$H, var $$I, var $$J): idx,
-	tuple(int, int, int, int, int, int): n,
 ) =
 	let {
 		any: idx_set = index_sets(x);
