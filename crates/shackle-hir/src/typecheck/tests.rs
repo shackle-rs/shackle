@@ -494,6 +494,66 @@ fn test_struct_concatenation() {
 	);
 }
 
+/// `++` on types follows the same rule as on values (see
+/// `test_struct_concatenation`), also through type aliases
+#[test]
+fn test_type_concatenation() {
+	let mut tester = TypeTester::new();
+	let check = |tester: &mut TypeTester, decl: &str, expected: Expect| {
+		tester.check_expression_preamble(decl, "x", expected);
+	};
+	check(
+		&mut tester,
+		"tuple(int) ++ tuple(bool, 1..3): x;",
+		expect!("tuple(int, bool, int)"),
+	);
+	check(
+		&mut tester,
+		"record(int: b) ++ record(float: a): x;",
+		expect!("record(float: a, int: b)"),
+	);
+	check(
+		&mut tester,
+		"type R = record(int: a); R ++ tuple(): x;",
+		expect!("record(int: a)"),
+	);
+	check(
+		&mut tester,
+		"tuple() ++ record(int: a): x;",
+		expect!("record(int: a)"),
+	);
+	check(
+		&mut tester,
+		"type T = tuple(int) ++ tuple(bool); T: x;",
+		expect!("tuple(int, bool)"),
+	);
+	check(
+		&mut tester,
+		"var tuple(1..2) ++ var tuple(3..4): x;",
+		expect!("tuple(var int, var int)"),
+	);
+	tester.check_error_message(
+		"record(int: a) ++ record(bool: a): x = (a: 1);",
+		"Type mismatch",
+		"both have the field 'a'",
+	);
+	tester.check_error_message(
+		"tuple(int) ++ record(int: a): x = (a: 1);",
+		"Type mismatch",
+		"Cannot concatenate types 'tuple(int)' and 'record(int: a)'",
+	);
+	tester.check_error_message(
+		"opt tuple(int) ++ tuple(): x = (1,);",
+		"Type mismatch",
+		"Cannot concatenate types 'opt tuple(int)' and 'tuple()'",
+	);
+	tester.check_error_message(
+		"int ++ tuple(): x = 1;",
+		"Type mismatch",
+		"Cannot concatenate types 'int' and 'tuple()'",
+	);
+}
+
 /// An enum constructor over the empty set literal has no argument type: with
 /// `{}` of ints `A(3)` would be undefined, of another enum a type error
 #[test]

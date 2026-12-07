@@ -185,18 +185,10 @@ impl<'db, 'a> ExpressionCollector<'db, 'a> {
 			return self.alloc_type(t, Type::Missing);
 		}
 		let ty = match t {
-			minizinc::Type::TypeConcatenation(c) => {
-				// Accepted by the grammar for the reference implementation, which
-				// concatenates tuple and record types; not implemented here.
-				let src = self.file.source_file(self.db);
-				let span = c.span();
-				self.diagnostics.add_error(SyntaxError {
-					src,
-					span,
-					msg: "Type concatenation is not supported".to_owned(),
-				});
-				Type::Missing
-			}
+			minizinc::Type::TypeConcatenation(c) => Type::Concatenation {
+				left: self.collect_type_with_tiids(&c.left(), tiids, false, is_fn_parameter),
+				right: self.collect_type_with_tiids(&c.right(), tiids, false, is_fn_parameter),
+			},
 			minizinc::Type::ArrayType(a) => Type::Array {
 				opt: OptType::NonOpt,
 				dimension_pattern: {
