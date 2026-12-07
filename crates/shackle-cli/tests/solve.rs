@@ -398,6 +398,12 @@ fn solve_empty_tuple() {
 }
 
 #[test]
+fn solve_struct_concatenation() {
+	check_solve("struct_concatenation", true, false);
+	check_solve("struct_concatenation", true, true);
+}
+
+#[test]
 fn solve_opt_set_cardinality() {
 	check_solve("opt_set_cardinality", true, false);
 	check_solve("opt_set_cardinality", true, true);

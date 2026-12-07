@@ -662,6 +662,58 @@ fn test_record_coercions() {
 }
 
 #[test]
+fn test_concatenate_structs() {
+	let database_impl = DatabaseImpl::default();
+	let db = &database_impl;
+	let types = TypeRegistry::new(db);
+	let empty = Ty::tuple(db, []);
+	let field = |name: &str, ty| (InternedString::new(db, name), ty);
+	let concat = |l, r| Ty::concatenate_structs(db, l, r);
+
+	// Tuples concatenate
+	assert_eq!(
+		concat(types.tuple_of_int_int, types.tuple_of_int_var_int),
+		Some(Ok(Ty::tuple(
+			db,
+			[types.par_int, types.par_int, types.par_int, types.var_int]
+		)))
+	);
+	assert_eq!(
+		concat(empty, types.tuple_of_int_int),
+		Some(Ok(types.tuple_of_int_int))
+	);
+	assert_eq!(concat(empty, empty), Some(Ok(empty)));
+
+	// Records merge, and the empty tuple is the identity
+	let b = Ty::record(db, [field("b", types.par_bool)]);
+	assert_eq!(
+		concat(types.record, b),
+		Some(Ok(Ty::record(
+			db,
+			[field("a", types.var_int), field("b", types.par_bool)]
+		)))
+	);
+	assert_eq!(concat(b, types.record), concat(types.record, b));
+	assert_eq!(concat(types.record, empty), Some(Ok(types.record)));
+	assert_eq!(concat(empty, types.record), Some(Ok(types.record)));
+	assert_eq!(
+		concat(types.record, types.sub_record),
+		Some(Err(InternedString::new(db, "a")))
+	);
+
+	// Not two structures `++` concatenates
+	assert_eq!(concat(types.tuple_of_int_int, types.record), None);
+	assert_eq!(concat(types.record, types.tuple_of_int_int), None);
+	assert_eq!(concat(types.tuple_of_int_int.make_opt(db), empty), None);
+	assert_eq!(concat(types.record.make_opt(db), empty), None);
+	assert_eq!(
+		concat(types.array_int_of_par_int, types.array_int_of_par_int),
+		None
+	);
+	assert_eq!(concat(types.par_int, empty), None);
+}
+
+#[test]
 fn test_enum() {
 	let database_impl = DatabaseImpl::default();
 	let db = &database_impl;

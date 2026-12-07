@@ -5,12 +5,14 @@
 
 use rustc_hash::FxHashMap;
 use shackle_hir::ids::ExpressionRef;
+use shackle_ty::{Ty, TyData};
 
 use crate::{
 	lower::{
 		LoweredIdentifier,
 		expression::{ExpressionCollector, alloc_expression},
 	},
+	source::Origin,
 	*,
 };
 
@@ -24,6 +26,16 @@ impl<'db, 'a, 'b, 'c> ExpressionCollector<'db, 'a, 'b, 'c> {
 	) -> Expression<'db> {
 		let db = self.parent.db;
 		let origin = ExpressionRef::new(db, self.item, idx).into_entity(db);
+		let arg_tys = c
+			.arguments
+			.iter()
+			.map(|arg| self.types[*arg])
+			.collect::<Vec<_>>();
+		if let Some(Ok(ty)) =
+			shackle_hir::struct_concatenation(db, self.parent.ids, self.data, c, &arg_tys)
+		{
+			return self.collect_struct_concatenation(c, &arg_tys, ty, origin.into());
+		}
 		let function = if let shackle_hir::Expression::Identifier(_) = self.data[c.function] {
 			let res = self.types.name_resolution(c.function).unwrap_or_else(|| {
 				panic!(
@@ -182,5 +194,95 @@ impl<'db, 'a, 'b, 'c> ExpressionCollector<'db, 'a, 'b, 'c> {
 				origin,
 			)
 		}
+	}
+
+	/// Lower the call `c`, `lhs ++ rhs` on two structures with types
+	/// `arg_tys`, whose result has type `ty` (see
+	/// [`shackle_hir::struct_concatenation`]). Each operand is evaluated once
+	/// in a `let`, and the result is the literal of their fields: `let { l =
+	/// lhs; r = rhs } in (l.1, l.2, r.1)` concatenates tuples, `(a: l.a, b:
+	/// r.b)` merges records.
+	fn collect_struct_concatenation(
+		&mut self,
+		c: &shackle_hir::Call<'db>,
+		arg_tys: &[Ty<'db>],
+		ty: Ty<'db>,
+		origin: Origin<'db>,
+	) -> Expression<'db> {
+		let db = self.parent.db;
+		let operands = c
+			.arguments
+			.iter()
+			.map(|arg| {
+				self.introduce_declaration(false, origin, |collector| {
+					collector.collect_expression(*arg)
+				})
+			})
+			.collect::<Vec<_>>();
+		let result = if let TyData::Tuple(_, _) = ty.lookup(db) {
+			let fields = operands
+				.iter()
+				.zip(arg_tys)
+				.flat_map(|(operand, arg_ty)| {
+					let n = arg_ty.field_len(db).expect("tuple operand");
+					(1..=n).map(|i| (*operand, i))
+				})
+				.collect::<Vec<_>>();
+			TupleLiteral(
+				fields
+					.into_iter()
+					.map(|(operand, i)| {
+						alloc_expression(
+							TupleAccess {
+								tuple: Box::new(alloc_expression(operand, self, origin)),
+								field: IntegerLiteral(i as i64),
+							},
+							self,
+							origin,
+						)
+					})
+					.collect(),
+			)
+			.build(db, &self.parent.model, origin)
+		} else {
+			let fields = operands
+				.iter()
+				.zip(arg_tys)
+				.flat_map(|(operand, arg_ty)| {
+					arg_ty
+						.merge_fields(db)
+						.expect("record operand")
+						.iter()
+						.map(|(field, _)| (*operand, Identifier::from(*field)))
+				})
+				.collect::<Vec<_>>();
+			RecordLiteral(
+				fields
+					.into_iter()
+					.map(|(operand, field)| {
+						(
+							field,
+							alloc_expression(
+								RecordAccess {
+									record: Box::new(alloc_expression(operand, self, origin)),
+									field,
+								},
+								self,
+								origin,
+							),
+						)
+					})
+					.collect(),
+			)
+			.build(db, &self.parent.model, origin)
+		};
+		alloc_expression(
+			Let {
+				items: operands.into_iter().map(LetItem::Declaration).collect(),
+				in_expression: Box::new(result),
+			},
+			self,
+			origin,
+		)
 	}
 }
