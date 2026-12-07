@@ -3354,6 +3354,62 @@ supported in operation types."
 				);
 				self.complete_structured_type(t, record, *inst, *opt)
 			}
+			Type::Concatenation { left, right } => {
+				let mut complete = |typer: &mut Self, operand| {
+					typer.complete_type_inner(
+						operand,
+						None,
+						mode,
+						has_bounded,
+						has_var_bounded,
+						has_unbounded,
+					)
+				};
+				let left_ty = complete(self, *left);
+				let right_ty = complete(self, *right);
+				if left_ty.contains_error(db) || right_ty.contains_error(db) {
+					self.types.error
+				} else {
+					match Ty::concatenate_structs(db, left_ty, right_ty) {
+						Some(Ok(ty)) => ty,
+						Some(Err(field)) => {
+							let (src, span) = TypeRef::new(db, self.item, t).source_span(db);
+							self.ctx.add_diagnostic(
+								db,
+								self.item,
+								TypeMismatch {
+									src,
+									span,
+									msg: format!(
+										"Cannot merge record types '{}' and '{}': both have the field '{}'",
+										left_ty.pretty_print(db),
+										right_ty.pretty_print(db),
+										field.lookup(db)
+									),
+								},
+							);
+							self.types.error
+						}
+						None => {
+							let (src, span) = TypeRef::new(db, self.item, t).source_span(db);
+							self.ctx.add_diagnostic(
+								db,
+								self.item,
+								TypeMismatch {
+									src,
+									span,
+									msg: format!(
+										"Cannot concatenate types '{}' and '{}': `++` concatenates two tuple types or merges two record types",
+										left_ty.pretty_print(db),
+										right_ty.pretty_print(db),
+									),
+								},
+							);
+							self.types.error
+						}
+					}
+				}
+			}
 			Type::Operation {
 				opt,
 				return_type,
@@ -3632,7 +3688,7 @@ supported in operation types."
 				}
 			}
 
-			Type::Tuple { .. } | Type::Record { .. } => {
+			Type::Tuple { .. } | Type::Record { .. } | Type::Concatenation { .. } => {
 				// A structured attribute with no class reference anywhere in its
 				// subtree is an ordinary value: the caller supplies the tuple or
 				// record directly, so the input slot is the declared type itself.
@@ -3643,7 +3699,7 @@ supported in operation types."
 				// excluded from the input record without a diagnostic, like an
 				// explicitly var scalar attribute.
 				if ty.walk(db).any(|leaf| leaf.class_type(db).is_some()) {
-					let is_tuple = matches!(&self.data[t], Type::Tuple { .. });
+					let is_tuple = matches!(ty.lookup(db), TyData::Tuple(..));
 					self.add_unsupported_class_attribute_diagnostic(
 						t,
 						if is_tuple {

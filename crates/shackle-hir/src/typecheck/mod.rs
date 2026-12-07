@@ -239,6 +239,19 @@ impl<'db> TypeResult<'db> {
 		None
 	}
 
+	/// Get the type of a type node
+	pub fn get_type(&self, t: TypeId<'db>) -> Option<Ty<'db>> {
+		if let Some(ty) = self.body.types.get(t) {
+			return Some(*ty);
+		}
+		if let Some(s) = &self.signature
+			&& let Some(ty) = s.types.get(&t)
+		{
+			return Some(*ty);
+		}
+		None
+	}
+
 	/// Pretty print the type of an expression
 	pub fn pretty_print_expression_ty(
 		&self,

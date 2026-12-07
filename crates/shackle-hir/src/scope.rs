@@ -1142,6 +1142,10 @@ impl<'db> ScopeCollector<'db> {
 					self.collect_type(*f);
 				}
 			}
+			Type::Concatenation { left, right } => {
+				self.collect_type(*left);
+				self.collect_type(*right);
+			}
 			Type::Operation {
 				return_type,
 				parameter_types,

@@ -827,6 +827,10 @@ fn type_references_attribute<'db>(
 		Type::Record { fields, .. } => fields
 			.iter()
 			.any(|(_, f)| type_references_attribute(data, types, attribute_patterns, *f)),
+		Type::Concatenation { left, right } => {
+			type_references_attribute(data, types, attribute_patterns, *left)
+				|| type_references_attribute(data, types, attribute_patterns, *right)
+		}
 		_ => false,
 	}
 }

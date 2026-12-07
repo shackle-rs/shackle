@@ -81,6 +81,15 @@ pub enum Type<'db> {
 		/// Record field types
 		fields: Box<[(PatternId<'db>, TypeId<'db>)]>,
 	},
+	/// Concatenation of two structured types, `left ++ right`: two tuple
+	/// types concatenate, two record types merge (see
+	/// `Ty::concatenate_structs`)
+	Concatenation {
+		/// Left operand
+		left: TypeId<'db>,
+		/// Right operand
+		right: TypeId<'db>,
+	},
 	/// Operation (function) type
 	Operation {
 		/// Optionality
@@ -115,6 +124,7 @@ impl<'db> Type<'db> {
 			| Type::New { .. }
 			| Type::Array { .. }
 			| Type::Set { .. }
+			| Type::Concatenation { .. }
 			| Type::Operation { .. }
 			| Type::AnonymousTypeInstVar { .. } => false,
 			Type::Tuple { fields, .. } => fields.is_empty(),
@@ -141,6 +151,9 @@ impl<'db> Type<'db> {
 			Type::Set { element, .. } => data[*element].is_complete(data),
 			Type::Tuple { fields, .. } => fields.iter().all(|f| data[*f].is_complete(data)),
 			Type::Record { fields, .. } => fields.iter().all(|(_, f)| data[*f].is_complete(data)),
+			Type::Concatenation { left, right } => {
+				data[*left].is_complete(data) && data[*right].is_complete(data)
+			}
 			Type::Operation {
 				return_type,
 				parameter_types,
@@ -218,6 +231,10 @@ impl<'db> Type<'db> {
 				Type::Set { element, .. } => todo.push(*element),
 				Type::Tuple { fields, .. } => todo.extend(fields.iter().copied()),
 				Type::Record { fields, .. } => todo.extend(fields.iter().map(|(_, f)| *f)),
+				Type::Concatenation { left, right } => {
+					todo.push(*left);
+					todo.push(*right);
+				}
 				Type::Operation {
 					return_type,
 					parameter_types,
