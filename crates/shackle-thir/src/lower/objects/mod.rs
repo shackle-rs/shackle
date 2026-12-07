@@ -24,6 +24,8 @@ use shackle_hir::{
 	},
 	ids::PatternRef,
 };
+use shackle_ty::{Ty, TyData};
+use shackle_utils::InternedString;
 
 use crate::*;
 
@@ -48,6 +50,20 @@ mod structure;
 
 pub(in crate::lower) use output::{OutputCandidateKind, ty_mentions_class};
 use structure::InputsStructure;
+
+/// The optionality and fields of `ty` if it is the type of a class's data
+/// (its storage or input record): a record, or the empty tuple `tuple()` for
+/// a class without data (there are no empty records, see [`Ty::record`]).
+pub(in crate::lower) fn class_data_fields<'db>(
+	db: &'db dyn Db,
+	ty: Ty<'db>,
+) -> Option<(OptType, &'db [(InternedString<'db>, Ty<'db>)])> {
+	match ty.lookup(db) {
+		TyData::Record(opt, fields) => Some((*opt, fields)),
+		TyData::Tuple(opt, fields) if fields.is_empty() => Some((*opt, &[])),
+		_ => None,
+	}
+}
 
 /// Everything the object lowering accumulates while collecting items,
 /// alongside the read-only occurrence plan it is driven by.

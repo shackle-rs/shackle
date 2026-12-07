@@ -819,7 +819,8 @@ pub fn print_expression<'db, T: Marker, P: Printer<'db, T> + ?Sized>(
 				.map(|f| printer.print_expression(db, model, f))
 				.collect::<Vec<_>>()
 				.join(", ");
-			let end = if fs.len() <= 1 { "," } else { "" };
+			// Only a one-element tuple needs a trailing comma: `(x)` is not a tuple
+			let end = if fs.len() == 1 { "," } else { "" };
 			format!("({}{})", fields, end)
 		}
 	};

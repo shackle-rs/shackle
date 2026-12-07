@@ -1,11 +1,11 @@
 enum B_potential = {};
-array [int] of record(): B_objects = [];
+array [int] of tuple(): B_objects = [];
 set of B_potential: B = {};
 array [B_potential] of string: B_ids = [];
 set of B_potential: B_data_objects = {};
 array [B_potential] of A_potential: B_to_A :: (no_output) = [];
 enum A_potential = {};
-array [int] of record(): A_objects = [];
+array [int] of tuple(): A_objects = [];
 set of A_potential: A = {};
 array [A_potential] of string: A_ids = [];
 set of A_potential: A_data_objects = {};

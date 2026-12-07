@@ -62,7 +62,7 @@ impl<'tree> Format for minizinc::PatternTuple<'tree> {
 	fn format(&self, formatter: &mut MiniZincFormatter) -> Element {
 		let fields = self.fields().collect::<Vec<_>>();
 		if fields.is_empty() {
-			return Element::text("(,)");
+			return Element::text("()");
 		}
 		if fields.len() == 1 {
 			return Element::group(vec![

@@ -195,6 +195,24 @@ mod tests {
 	}
 
 	#[test]
+	fn test_empty_tuple() {
+		let actual = format_str(
+			r#"
+			tuple( ): a = ( );
+			tuple(int, tuple()): b = (1, ());
+			c = (x: ( ));
+			"#,
+			&MiniZincFormatOptions::default(),
+		);
+		let expected = expect![[r#"
+    tuple(): a = ();
+    tuple(int, tuple()): b = (1, ());
+    c = (x: ());
+"#]];
+		expected.assert_eq(&actual.unwrap());
+	}
+
+	#[test]
 	fn test_keep_parentheses() {
 		let actual = format_str(
 			r#"

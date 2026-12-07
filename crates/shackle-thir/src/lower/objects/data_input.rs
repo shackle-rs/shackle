@@ -23,7 +23,7 @@ use shackle_hir::{
 };
 use shackle_ty::{Ty, TyData};
 
-use super::{StorageFieldDecl, ty_mentions_class};
+use super::{StorageFieldDecl, class_data_fields, ty_mentions_class};
 use crate::{lower::ItemCollector, source::Origin, *};
 
 impl<'db> ItemCollector<'db> {
@@ -36,7 +36,7 @@ impl<'db> ItemCollector<'db> {
 		inline: Ty<'db>,
 	) -> Ty<'db> {
 		let db = self.db;
-		let TyData::Record(opt, fields) = inline.lookup(db) else {
+		let Some((opt, fields)) = class_data_fields(db, inline) else {
 			unreachable!("object input type is a record")
 		};
 		let owned = self.owned_child_fields(class);
@@ -51,14 +51,16 @@ impl<'db> ItemCollector<'db> {
 			};
 			data_fields.push((*name, ty));
 		}
-		Ty::record(db, data_fields).with_opt(db, *opt)
+		Ty::record(db, data_fields).with_opt(db, opt)
 	}
 
 	/// `ty` (a record, or an array or optional record of an owned child's
 	/// inline input) with each child record in its data form.
 	fn map_input_records(&self, ty: Ty<'db>, child: PatternRef<'db>) -> Ty<'db> {
+		if class_data_fields(self.db, ty).is_some() {
+			return self.data_input_record_ty(child, ty);
+		}
 		match ty.lookup(self.db) {
-			TyData::Record(..) => self.data_input_record_ty(child, ty),
 			TyData::Array { opt, dim, element } => {
 				Ty::array(self.db, *dim, self.map_input_records(*element, child))
 					.expect("array of object records")
@@ -544,7 +546,7 @@ impl<'db> ItemCollector<'db> {
 			);
 			let mut child_path = path.clone();
 			child_path.push(field);
-			if children.ty().record_fields(self.db).is_some() {
+			if class_data_fields(self.db, children.ty()).is_some() {
 				self.register_data_id_blocks(
 					origin,
 					root_pattern,

@@ -13,7 +13,7 @@ use shackle_hir::{
 };
 use shackle_ty::Ty;
 
-use super::{EngineIdentityRule, EngineRealisationGuard, EngineRealisationTest};
+use super::{EngineIdentityRule, EngineRealisationGuard, EngineRealisationTest, class_data_fields};
 use crate::{lower::ItemCollector, *};
 
 impl<'db> ItemCollector<'db> {
@@ -284,10 +284,8 @@ impl<'db> ItemCollector<'db> {
 			.all(|(field_ident, _)| self.record_ty_has_field(&contribution_input, *field_ident));
 		// A record read from data also carries the object's `id`, which
 		// storage does not hold.
-		let no_extra_fields = contribution_input
-			.ty()
-			.record_fields(self.db)
-			.is_some_and(|fields| fields.len() == target_fields.len());
+		let no_extra_fields = class_data_fields(self.db, contribution_input.ty())
+			.is_some_and(|(_, fields)| fields.len() == target_fields.len());
 		if !has_object_fields && all_fields_present && no_extra_fields {
 			return Expression::new(
 				self.db,

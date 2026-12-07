@@ -260,7 +260,7 @@ impl<'tree> Format for minizinc::TupleLiteral<'tree> {
 	fn format(&self, formatter: &mut MiniZincFormatter) -> Element {
 		let members = self.members().collect::<Vec<_>>();
 		if members.is_empty() {
-			return Element::text("(,)");
+			return Element::text("()");
 		}
 		if members.len() == 1 {
 			return Element::group(vec![

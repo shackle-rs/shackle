@@ -657,7 +657,7 @@ export default grammar({
 				optional(field("opt", "opt")),
 				"tuple",
 				"(",
-				sepBy1(",", field("field", $._type)),
+				sepBy(",", field("field", $._type)),
 				")"
 			),
 		record_type: ($) =>
@@ -813,15 +813,19 @@ export default grammar({
 		},
 
 		tuple_literal: ($) =>
-			seq(
-				"(",
-				field("member", $._expression),
-				",",
-				sepBy(",", field("member", $._expression)),
-				")"
+			choice(
+				// The empty tuple
+				seq("(", ")"),
+				seq(
+					"(",
+					field("member", $._expression),
+					",",
+					sepBy(",", field("member", $._expression)),
+					")"
+				)
 			),
 		record_literal: ($) =>
-			seq("(", sepBy(",", field("member", $.record_member)), ")"),
+			seq("(", sepBy1(",", field("member", $.record_member)), ")"),
 		record_member: ($) =>
 			seq(field("name", $._identifier), ":", field("value", $._expression)),
 
