@@ -374,6 +374,24 @@ fn solve_var_index_nd() {
 }
 
 #[test]
+fn solve_var_index_nd_all_var() {
+	check_solve("var_index_nd_all_var", true, false);
+	check_solve("var_index_nd_all_var", true, true);
+}
+
+#[test]
+fn solve_var_index_enum_index_set() {
+	check_solve("var_index_enum_index_set", true, false);
+	check_solve("var_index_enum_index_set", true, true);
+}
+
+#[test]
+fn solve_var_opt_enum_index() {
+	check_solve("var_opt_enum_index", true, false);
+	check_solve("var_opt_enum_index", true, true);
+}
+
+#[test]
 fn solve_opt_set_cardinality() {
 	check_solve("opt_set_cardinality", true, false);
 	check_solve("opt_set_cardinality", true, true);
