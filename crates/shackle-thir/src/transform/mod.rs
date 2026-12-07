@@ -25,7 +25,11 @@ use self::{
 	type_specialise::type_specialise,
 };
 use super::Model;
-use crate::{Db, lower::lower_model, transform::annotation::rewrite_annotations};
+use crate::{
+	Db,
+	lower::lower_model,
+	transform::{annotation::rewrite_annotations, var_set_lit::desugar_var_set_lit},
+};
 
 // pub mod capturing_fn;
 pub mod annotation;
@@ -43,6 +47,7 @@ pub mod output;
 pub mod top_down_type;
 pub mod totalise;
 pub mod type_specialise;
+pub mod var_set_lit;
 
 /// Transforms which can be applied to a model
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
@@ -67,6 +72,8 @@ pub enum Transform {
 	EraseEnum,
 	/// Desugar comprehensions
 	DesugarComprehension,
+	/// Desugar var set literals
+	DesugarVarSetLit,
 	/// Erase option types
 	EraseOpt,
 	/// Inline function calls
@@ -96,6 +103,7 @@ impl Transform {
 			Transform::EraseOpt => erase_opt(db, model),
 			Transform::InlineFunctions => inline_functions(db, model),
 			Transform::RewriteAnnotations => rewrite_annotations(db, model),
+			Transform::DesugarVarSetLit => desugar_var_set_lit(db, model),
 			Transform::Totalise => totalise(db, model),
 			Transform::EliminateDeadCode => eliminate_dead_code(db, model),
 		}
