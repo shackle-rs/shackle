@@ -460,6 +460,40 @@ fn test_type_errors() {
 	);
 }
 
+/// `++` on two tuples concatenates them, on two records merges them, and the
+/// empty tuple is the identity of merging. It needs no `++` function item.
+#[test]
+fn test_struct_concatenation() {
+	let mut tester = TypeTester::new();
+	tester.check_expression("(1, 2) ++ (true,)", expect!("tuple(int, int, bool)"));
+	tester.check_expression("(b: 1) ++ (a: 2.5)", expect!("record(float: a, int: b)"));
+	tester.check_expression("(a: 1) ++ ()", expect!("record(int: a)"));
+	tester.check_expression("() ++ (a: 1) ++ (b: 2)", expect!("record(int: a, int: b)"));
+	tester.check_expression("() ++ ()", expect!("tuple()"));
+	tester.check_expression("'++'((1,), (2,))", expect!("tuple(int, int)"));
+	tester.check_expression_preamble(
+		"var int: x;",
+		"(x: x) ++ (y: 1)",
+		expect!("record(var int: x, int: y)"),
+	);
+	tester.check_error_message(
+		"any: x = (a: 1) ++ (b: 2, a: 3);",
+		"Type mismatch",
+		"both have the field 'a'",
+	);
+	// Not two structures `++` concatenates, so it resolves to a `++` overload
+	tester.check_error_message(
+		"any: x = (1, 2) ++ (a: 3);",
+		"No matching function",
+		"No function '++'(tuple(int, int), record(int: a))",
+	);
+	tester.check_error_message(
+		"opt tuple(int): o = (1,); any: x = o ++ (2,);",
+		"No matching function",
+		"No function '++'(opt tuple(int), tuple(int))",
+	);
+}
+
 /// An enum constructor over the empty set literal has no argument type: with
 /// `{}` of ints `A(3)` would be undefined, of another enum a type error
 #[test]
