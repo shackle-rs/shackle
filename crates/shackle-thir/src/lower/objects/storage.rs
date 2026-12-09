@@ -11,6 +11,7 @@ use shackle_hir::{
 };
 use shackle_ty::{Ty, TyData};
 
+use super::class_data_fields;
 use crate::{
 	lower::{ItemCollector, expression::ExpressionCollector},
 	source::Origin,
@@ -329,10 +330,9 @@ impl<'db> ItemCollector<'db> {
 	) -> Domain<'db> {
 		let origin = origin.into();
 		let db = self.db;
-		let Some(record_fields) = storage_elem_ty.record_fields(db) else {
+		let Some((opt, record_fields)) = class_data_fields(db, storage_elem_ty) else {
 			return Domain::unbounded(db, origin, storage_elem_ty);
 		};
-		let opt = storage_elem_ty.opt(db).unwrap_or(OptType::NonOpt);
 		let mut descriptors: FxHashMap<
 			Identifier<'db>,
 			(Item<'db>, shackle_hir::TypeId<'db>, Ty<'db>),
@@ -341,7 +341,7 @@ impl<'db> ItemCollector<'db> {
 		let mut field_domains: Vec<(Identifier<'db>, Domain<'db>)> =
 			Vec::with_capacity(record_fields.len());
 		let storage_field_decls = self.class_storage_field_decls(class_pattern.item(db));
-		for (raw_ident, field_ty) in record_fields {
+		for &(raw_ident, field_ty) in record_fields {
 			let ident = Identifier(raw_ident);
 			// A relocated defined field's declared domain must not bind in
 			// the shared element record — it is re-imposed as a realised-set
@@ -450,13 +450,13 @@ impl<'db> ItemCollector<'db> {
 	/// so classes with no optional child are left byte-identical.
 	pub(in crate::lower) fn input_ty_needs_opt_new_lowering(&self, ty: Ty<'db>) -> bool {
 		let db = self.db;
+		if let Some((opt, fields)) = class_data_fields(db, ty) {
+			return opt == OptType::Opt
+				|| fields
+					.iter()
+					.any(|(_, f)| self.input_ty_needs_opt_new_lowering(*f));
+		}
 		match ty.lookup(db) {
-			TyData::Record(opt, fields) => {
-				*opt == OptType::Opt
-					|| fields
-						.iter()
-						.any(|(_, f)| self.input_ty_needs_opt_new_lowering(*f))
-			}
 			TyData::Array { element, .. } => self.input_ty_needs_opt_new_lowering(*element),
 			_ => false,
 		}
@@ -470,21 +470,21 @@ impl<'db> ItemCollector<'db> {
 	/// see `lower_opt_new_input_value` for the matching value transform.
 	pub(in crate::lower) fn lower_opt_new_input_ty(&self, ty: Ty<'db>) -> Ty<'db> {
 		let db = self.db;
+		if let Some((opt, fields)) = class_data_fields(db, ty) {
+			let lowered = Ty::record(
+				db,
+				fields
+					.iter()
+					.map(|(name, f)| (*name, self.lower_opt_new_input_ty(*f)))
+					.collect::<Vec<_>>(),
+			);
+			return if opt == OptType::Opt {
+				Ty::array(db, Ty::par_int(db), lowered).expect("opt-new child list type")
+			} else {
+				lowered
+			};
+		}
 		match ty.lookup(db) {
-			TyData::Record(opt, fields) => {
-				let lowered = Ty::record(
-					db,
-					fields
-						.iter()
-						.map(|(name, f)| (*name, self.lower_opt_new_input_ty(*f)))
-						.collect::<Vec<_>>(),
-				);
-				if *opt == OptType::Opt {
-					Ty::array(db, Ty::par_int(db), lowered).expect("opt-new child list type")
-				} else {
-					lowered
-				}
-			}
 			TyData::Array { opt, dim, element } => {
 				Ty::array(db, *dim, self.lower_opt_new_input_ty(*element))
 					.map(|t| t.with_opt(db, *opt))
@@ -511,8 +511,8 @@ impl<'db> ItemCollector<'db> {
 		if !self.input_ty_needs_opt_new_lowering(orig_ty) {
 			return value;
 		}
-		match orig_ty.lookup(db) {
-			TyData::Record(OptType::Opt, fields) => {
+		match (class_data_fields(db, orig_ty), orig_ty.lookup(db)) {
+			(Some((OptType::Opt, fields)), _) => {
 				let inner_ty = Ty::record(db, fields.to_vec());
 				let list_ty = Ty::array(db, Ty::par_int(db), self.lower_opt_new_input_ty(inner_ty))
 					.expect("opt-new child list type");
@@ -559,8 +559,7 @@ impl<'db> ItemCollector<'db> {
 				);
 				self.in_input_let(item, x_idx, list)
 			}
-			TyData::Record(_, fields) => {
-				let fields = fields.clone();
+			(Some((_, fields)), _) => {
 				let field_ty = |name: Identifier<'db>| {
 					fields
 						.iter()
@@ -602,7 +601,7 @@ impl<'db> ItemCollector<'db> {
 				let record = Expression::new(db, &self.model, item, RecordLiteral(new_fields));
 				self.in_input_let(item, x_idx, record)
 			}
-			TyData::Array { element, .. } => {
+			(None, TyData::Array { element, .. }) => {
 				let element = *element;
 				if let ExpressionData::ArrayLiteral(al) = &*value {
 					let new_elems = al
@@ -739,10 +738,7 @@ impl<'db> ItemCollector<'db> {
 		index_set: Expression<'db>,
 	) -> Option<Expression<'db>> {
 		let db = self.db;
-		if free_record_ty
-			.record_fields(db)
-			.is_none_or(|fields| !fields.is_empty())
-		{
+		if class_data_fields(db, free_record_ty).is_none_or(|(_, fields)| !fields.is_empty()) {
 			return None;
 		}
 		let index_ty = index_set.ty().elem_ty(db).expect("an index set");

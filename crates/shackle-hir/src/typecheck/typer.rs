@@ -10,6 +10,7 @@ use shackle_ty::{
 	VarType, match_fn, registry::TypeRegistry,
 };
 use shackle_utils::{
+	InternedString,
 	hash::{Map, Set},
 	maybe_grow_stack,
 };
@@ -387,6 +388,9 @@ impl<'ctx, 'db, T: TypeContext<'db>> Typer<'ctx, 'db, T> {
 			.iter()
 			.map(|(name, _)| self.data[*name].identifier().unwrap())
 			.collect::<Vec<_>>();
+		if let Some(result) = struct_concatenation(db, self.identifiers, self.data, c, &args) {
+			return self.collect_struct_concatenation(expr, c, &args, result);
+		}
 		match self.data[c.function] {
 			Expression::Identifier(i) => {
 				let (op, ret) =
@@ -431,6 +435,52 @@ impl<'ctx, 'db, T: TypeContext<'db>> Typer<'ctx, 'db, T> {
 						msg: format!("Type '{}' is not callable", ty.pretty_print(db)),
 					},
 				);
+				self.types.error
+			}
+		}
+	}
+
+	/// Type the call `c`, `lhs ++ rhs` on two structures, whose type is
+	/// `result` (see [`struct_concatenation`]). The operator is typed as a
+	/// function from the operand types to the result, but resolves to no
+	/// function item.
+	fn collect_struct_concatenation(
+		&mut self,
+		expr: ExpressionId<'db>,
+		c: &Call<'db>,
+		args: &[Ty<'db>],
+		result: Result<Ty<'db>, InternedString<'db>>,
+	) -> Ty<'db> {
+		let db = self.db;
+		match result {
+			Ok(ty) => {
+				let op = Ty::function(
+					db,
+					FunctionType {
+						return_type: ty,
+						params: args.into(),
+					},
+				);
+				self.ctx.add_expression(db, c.function, op);
+				ty
+			}
+			Err(field) => {
+				let (src, span) = ExpressionRef::new(db, self.item, expr).source_span(db);
+				self.ctx.add_diagnostic(
+					db,
+					self.item,
+					TypeMismatch {
+						src,
+						span,
+						msg: format!(
+							"Cannot merge records of types '{}' and '{}': both have the field '{}'",
+							args[0].pretty_print(db),
+							args[1].pretty_print(db),
+							field.lookup(db)
+						),
+					},
+				);
+				self.ctx.add_expression(db, c.function, self.types.error);
 				self.types.error
 			}
 		}
@@ -3304,6 +3354,62 @@ supported in operation types."
 				);
 				self.complete_structured_type(t, record, *inst, *opt)
 			}
+			Type::Concatenation { left, right } => {
+				let mut complete = |typer: &mut Self, operand| {
+					typer.complete_type_inner(
+						operand,
+						None,
+						mode,
+						has_bounded,
+						has_var_bounded,
+						has_unbounded,
+					)
+				};
+				let left_ty = complete(self, *left);
+				let right_ty = complete(self, *right);
+				if left_ty.contains_error(db) || right_ty.contains_error(db) {
+					self.types.error
+				} else {
+					match Ty::concatenate_structs(db, left_ty, right_ty) {
+						Some(Ok(ty)) => ty,
+						Some(Err(field)) => {
+							let (src, span) = TypeRef::new(db, self.item, t).source_span(db);
+							self.ctx.add_diagnostic(
+								db,
+								self.item,
+								TypeMismatch {
+									src,
+									span,
+									msg: format!(
+										"Cannot merge record types '{}' and '{}': both have the field '{}'",
+										left_ty.pretty_print(db),
+										right_ty.pretty_print(db),
+										field.lookup(db)
+									),
+								},
+							);
+							self.types.error
+						}
+						None => {
+							let (src, span) = TypeRef::new(db, self.item, t).source_span(db);
+							self.ctx.add_diagnostic(
+								db,
+								self.item,
+								TypeMismatch {
+									src,
+									span,
+									msg: format!(
+										"Cannot concatenate types '{}' and '{}': `++` concatenates two tuple types or merges two record types",
+										left_ty.pretty_print(db),
+										right_ty.pretty_print(db),
+									),
+								},
+							);
+							self.types.error
+						}
+					}
+				}
+			}
 			Type::Operation {
 				opt,
 				return_type,
@@ -3582,7 +3688,7 @@ supported in operation types."
 				}
 			}
 
-			Type::Tuple { .. } | Type::Record { .. } => {
+			Type::Tuple { .. } | Type::Record { .. } | Type::Concatenation { .. } => {
 				// A structured attribute with no class reference anywhere in its
 				// subtree is an ordinary value: the caller supplies the tuple or
 				// record directly, so the input slot is the declared type itself.
@@ -3593,7 +3699,7 @@ supported in operation types."
 				// excluded from the input record without a diagnostic, like an
 				// explicitly var scalar attribute.
 				if ty.walk(db).any(|leaf| leaf.class_type(db).is_some()) {
-					let is_tuple = matches!(&self.data[t], Type::Tuple { .. });
+					let is_tuple = matches!(ty.lookup(db), TyData::Tuple(..));
 					self.add_unsupported_class_attribute_diagnostic(
 						t,
 						if is_tuple {
@@ -3689,6 +3795,36 @@ fn has_array_field<'db>(db: &'db dyn Db, ty: Ty<'db>) -> bool {
 		TyData::Record(_, fs) => fs.iter().any(|(_, f)| is_or_has_array(*f)),
 		_ => false,
 	}
+}
+
+/// The type of the call `c` with argument types `args` if it is `lhs ++ rhs`
+/// on two structures, which concatenates two tuples or merges two records
+/// (see [`Ty::concatenate_structs`]): `Some(Err(field))` if both records have
+/// `field`, `None` if `c` is any other call.
+///
+/// This `++` is built in, not a function item: its result type is computed
+/// from the operand types, which no signature can express. It takes
+/// precedence over any `++` overload, as in MiniZinc.
+pub fn struct_concatenation<'db>(
+	db: &'db dyn Db,
+	identifiers: &IdentifierRegistry<'db>,
+	data: &ItemData<'db>,
+	c: &Call<'db>,
+	args: &[Ty<'db>],
+) -> Option<Result<Ty<'db>, InternedString<'db>>> {
+	let Expression::Identifier(i) = data[c.function] else {
+		return None;
+	};
+	let [lhs, rhs] = args else {
+		return None;
+	};
+	if i != identifiers.functions.plus_plus
+		|| !c.named_arguments.is_empty()
+		|| args.iter().any(|t| t.contains_error(db))
+	{
+		return None;
+	}
+	Ty::concatenate_structs(db, *lhs, *rhs)
 }
 
 /// Whether this type is or contains an opt tuple or record with a var field

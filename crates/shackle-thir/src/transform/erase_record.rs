@@ -2,8 +2,7 @@
 //!
 //! Records should already have been sorted, so we can just turn them directly into tuples.
 use shackle_diagnostics::Result;
-use shackle_hir::{BooleanLiteral, IntegerLiteral, OptType};
-use shackle_ty::Ty;
+use shackle_hir::{IntegerLiteral, OptType};
 use shackle_utils::maybe_grow_stack;
 
 use crate::{
@@ -40,16 +39,7 @@ impl<'db, Dst: Marker, Src: Marker> Folder<'_, 'db, Dst, Src> for RecordEraser<'
 						.map(|(i, e)| (*i, self.fold_expression(db, model, e)))
 						.collect::<Vec<_>>();
 					pairs.sort_by_key(|(i, _)| i.lookup(db));
-					let mut fields: Vec<_> = pairs.into_iter().map(|(_, e)| e).collect();
-					if fields.is_empty() {
-						// MiniZinc has no empty tuple, so `()` becomes `(true,)`
-						fields.push(Expression::new(
-							db,
-							&self.model,
-							origin,
-							BooleanLiteral(true),
-						));
-					}
+					let fields: Vec<_> = pairs.into_iter().map(|(_, e)| e).collect();
 					let mut e = Expression::new(db, &self.model, origin, TupleLiteral(fields));
 					e.annotations_mut().extend(
 						expression
@@ -97,13 +87,10 @@ impl<'db, Dst: Marker, Src: Marker> Folder<'_, 'db, Dst, Src> for RecordEraser<'
 			let origin = domain.origin();
 			match &**domain {
 				DomainData::Record(items) => {
-					let mut fields = items
+					let fields = items
 						.iter()
 						.map(|(_, d)| self.fold_domain(db, model, d))
 						.collect::<Vec<_>>();
-					if fields.is_empty() {
-						fields.push(Domain::unbounded(db, origin, Ty::par_bool(db)));
-					}
 					Domain::tuple(
 						db,
 						origin,
@@ -171,7 +158,8 @@ mod tests {
 	}
 
 	#[test]
-	fn test_empty_record_erasure() {
+	fn test_empty_tuple_in_record_erasure() {
+		// There are no empty records: `()` is the empty tuple, which stays
 		check_no_stdlib(
 			Transform::EraseRecord,
 			r#"
@@ -179,8 +167,8 @@ mod tests {
                 any: y = (foo: (), bar: 1);
             "#,
 			expect!([r#"
-    tuple(bool): x = (true,);
-    tuple(int, tuple(bool)): y = (1, (true,));
+    tuple(): x = ();
+    tuple(int, tuple()): y = (1, ());
     solve satisfy;
 "#]),
 		);

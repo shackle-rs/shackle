@@ -125,6 +125,9 @@ impl<'db> Ty<'db> {
 	}
 
 	/// Create a record type
+	///
+	/// There are no empty records: a record with no fields is the empty tuple
+	/// `tuple()`, the identity of record merging.
 	pub fn record(
 		db: &'db dyn Db,
 		fields: impl IntoIterator<Item = (impl Into<InternedString<'db>>, Ty<'db>)>,
@@ -133,6 +136,9 @@ impl<'db> Ty<'db> {
 			.into_iter()
 			.map(|(i, t)| (i.into(), t))
 			.collect::<Vec<_>>();
+		if fields.is_empty() {
+			return Ty::tuple(db, []);
+		}
 		fields.sort_by_key(|(i, _)| i.lookup(db));
 		Ty::new(
 			db,
@@ -698,6 +704,45 @@ impl<'db> Ty<'db> {
 			TyData::Record(_, fs) => Some(fs.to_vec()),
 			_ => None,
 		}
+	}
+
+	/// The fields of this type as an operand of a record merge (`++`): a
+	/// non-opt record's fields, or none for the empty tuple `tuple()`, which
+	/// counts as the record with no fields there (there are no empty records,
+	/// see [`Ty::record`])
+	pub fn merge_fields(&self, db: &'db dyn Db) -> Option<&'db [(InternedString<'db>, Ty<'db>)]> {
+		match self.lookup(db) {
+			TyData::Record(OptType::NonOpt, fields) => Some(fields),
+			TyData::Tuple(OptType::NonOpt, fields) if fields.is_empty() => Some(&[]),
+			_ => None,
+		}
+	}
+
+	/// The type of `lhs ++ rhs` when `++` concatenates two structures: two
+	/// tuples concatenate, and two records merge, with the empty tuple
+	/// `tuple()` as the identity of merging (see [`Ty::merge_fields`]):
+	/// `(a: 1) ++ ()` is `(a: 1)`.
+	///
+	/// Returns `None` if the operands are not two such structures (an opt
+	/// structure, an array, or a tuple with a record), and `Some(Err(field))`
+	/// if both records have `field`.
+	pub fn concatenate_structs(
+		db: &'db dyn Db,
+		lhs: Ty<'db>,
+		rhs: Ty<'db>,
+	) -> Option<Result<Ty<'db>, InternedString<'db>>> {
+		if let (TyData::Tuple(OptType::NonOpt, l), TyData::Tuple(OptType::NonOpt, r)) =
+			(lhs.lookup(db), rhs.lookup(db))
+		{
+			return Some(Ok(Ty::tuple(db, l.iter().chain(r.iter()).copied())));
+		}
+		let (Some(l), Some(r)) = (lhs.merge_fields(db), rhs.merge_fields(db)) else {
+			return None;
+		};
+		if let Some((field, _)) = l.iter().find(|(f, _)| r.iter().any(|(g, _)| f == g)) {
+			return Some(Err(*field));
+		}
+		Some(Ok(Ty::record(db, l.iter().chain(r.iter()).copied())))
 	}
 
 	/// Get the element type for array/set types (will be par for var sets)

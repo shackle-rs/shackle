@@ -344,6 +344,85 @@ fn solve_opt_absent_once() {
 }
 
 #[test]
+fn solve_opt_set_var() {
+	check_solve("opt_set_var", true, false);
+	check_solve("opt_set_var", true, true);
+}
+
+#[test]
+fn solve_opt_set_par() {
+	check_solve("opt_set_par", false, false);
+	check_solve("opt_set_par", false, true);
+}
+
+#[test]
+fn solve_enum_set_element() {
+	check_solve("enum_set_element", true, false);
+	check_solve("enum_set_element", true, true);
+}
+
+#[test]
+fn solve_var_index_2d() {
+	check_solve("var_index_2d", true, false);
+	check_solve("var_index_2d", true, true);
+}
+
+#[test]
+fn solve_var_index_nd() {
+	check_solve("var_index_nd", true, false);
+	check_solve("var_index_nd", true, true);
+}
+
+#[test]
+fn solve_var_index_nd_all_var() {
+	check_solve("var_index_nd_all_var", true, false);
+	check_solve("var_index_nd_all_var", true, true);
+}
+
+#[test]
+fn solve_var_index_enum_index_set() {
+	check_solve("var_index_enum_index_set", true, false);
+	check_solve("var_index_enum_index_set", true, true);
+}
+
+#[test]
+fn solve_var_opt_enum_index() {
+	check_solve("var_opt_enum_index", true, false);
+	check_solve("var_opt_enum_index", true, true);
+}
+
+#[test]
+fn solve_empty_tuple() {
+	check_solve("empty_tuple", true, false);
+	check_solve("empty_tuple", true, true);
+}
+
+#[test]
+fn solve_struct_concatenation() {
+	check_solve("struct_concatenation", true, false);
+	check_solve("struct_concatenation", true, true);
+}
+
+#[test]
+fn solve_type_concatenation() {
+	check_solve("type_concatenation", true, false);
+	check_solve("type_concatenation", true, true);
+}
+
+#[test]
+fn solve_opt_set_cardinality() {
+	check_solve("opt_set_cardinality", true, false);
+	check_solve("opt_set_cardinality", true, true);
+}
+
+/// Only with the MicroZinc target: MiniZinc's parser rejects the cardinality of
+/// a par opt set (`docs/repro-par-opt-set-cardinality.mzn`)
+#[test]
+fn solve_opt_set_domain_violation() {
+	check_solve("opt_set_domain_violation", false, false);
+}
+
+#[test]
 fn solve_show_one_tuple() {
 	check_solve("show_one_tuple", false, false);
 	check_solve("show_one_tuple", false, true);
@@ -629,11 +708,13 @@ fn solve_object_reference_into_same_data_children() {
 #[test]
 fn solve_object_empty_record_data() {
 	check_solve("objects/32_empty_record_data", false, false);
+	check_solve("objects/32_empty_record_data", false, true);
 }
 
 #[test]
 fn solve_object_var_existence_in_par_child() {
 	check_solve("objects/33_var_existence_in_par_child", false, false);
+	check_solve("objects/33_var_existence_in_par_child", false, true);
 }
 
 #[test]
@@ -742,11 +823,18 @@ fn solve_object_subclass_set_as_superclass() {
 	check_solve("objects/46_subclass_set_as_superclass", false, true);
 }
 
-/// Only with the MicroZinc target: the MiniZinc target can't print the empty
-/// record (A28)
+/// Only with the MicroZinc target: the MiniZinc target can't read back the
+/// class set of a `var opt new` root, a value of an enum whose members are
+/// constructor calls (`Tag_occ_0(1)`), which needs an evaluator
 #[test]
 fn solve_object_no_free_attributes() {
 	check_solve("objects/50_no_free_attributes", true, false);
+}
+
+#[test]
+fn solve_object_empty_superclass() {
+	check_solve("objects/51_empty_superclass", true, false);
+	check_solve("objects/51_empty_superclass", true, true);
 }
 
 #[test]

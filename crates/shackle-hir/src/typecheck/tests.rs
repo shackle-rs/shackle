@@ -460,6 +460,100 @@ fn test_type_errors() {
 	);
 }
 
+/// `++` on two tuples concatenates them, on two records merges them, and the
+/// empty tuple is the identity of merging. It needs no `++` function item.
+#[test]
+fn test_struct_concatenation() {
+	let mut tester = TypeTester::new();
+	tester.check_expression("(1, 2) ++ (true,)", expect!("tuple(int, int, bool)"));
+	tester.check_expression("(b: 1) ++ (a: 2.5)", expect!("record(float: a, int: b)"));
+	tester.check_expression("(a: 1) ++ ()", expect!("record(int: a)"));
+	tester.check_expression("() ++ (a: 1) ++ (b: 2)", expect!("record(int: a, int: b)"));
+	tester.check_expression("() ++ ()", expect!("tuple()"));
+	tester.check_expression("'++'((1,), (2,))", expect!("tuple(int, int)"));
+	tester.check_expression_preamble(
+		"var int: x;",
+		"(x: x) ++ (y: 1)",
+		expect!("record(var int: x, int: y)"),
+	);
+	tester.check_error_message(
+		"any: x = (a: 1) ++ (b: 2, a: 3);",
+		"Type mismatch",
+		"both have the field 'a'",
+	);
+	// Not two structures `++` concatenates, so it resolves to a `++` overload
+	tester.check_error_message(
+		"any: x = (1, 2) ++ (a: 3);",
+		"No matching function",
+		"No function '++'(tuple(int, int), record(int: a))",
+	);
+	tester.check_error_message(
+		"opt tuple(int): o = (1,); any: x = o ++ (2,);",
+		"No matching function",
+		"No function '++'(opt tuple(int), tuple(int))",
+	);
+}
+
+/// `++` on types follows the same rule as on values (see
+/// `test_struct_concatenation`), also through type aliases
+#[test]
+fn test_type_concatenation() {
+	let mut tester = TypeTester::new();
+	let check = |tester: &mut TypeTester, decl: &str, expected: Expect| {
+		tester.check_expression_preamble(decl, "x", expected);
+	};
+	check(
+		&mut tester,
+		"tuple(int) ++ tuple(bool, 1..3): x;",
+		expect!("tuple(int, bool, int)"),
+	);
+	check(
+		&mut tester,
+		"record(int: b) ++ record(float: a): x;",
+		expect!("record(float: a, int: b)"),
+	);
+	check(
+		&mut tester,
+		"type R = record(int: a); R ++ tuple(): x;",
+		expect!("record(int: a)"),
+	);
+	check(
+		&mut tester,
+		"tuple() ++ record(int: a): x;",
+		expect!("record(int: a)"),
+	);
+	check(
+		&mut tester,
+		"type T = tuple(int) ++ tuple(bool); T: x;",
+		expect!("tuple(int, bool)"),
+	);
+	check(
+		&mut tester,
+		"var tuple(1..2) ++ var tuple(3..4): x;",
+		expect!("tuple(var int, var int)"),
+	);
+	tester.check_error_message(
+		"record(int: a) ++ record(bool: a): x = (a: 1);",
+		"Type mismatch",
+		"both have the field 'a'",
+	);
+	tester.check_error_message(
+		"tuple(int) ++ record(int: a): x = (a: 1);",
+		"Type mismatch",
+		"Cannot concatenate types 'tuple(int)' and 'record(int: a)'",
+	);
+	tester.check_error_message(
+		"opt tuple(int) ++ tuple(): x = (1,);",
+		"Type mismatch",
+		"Cannot concatenate types 'opt tuple(int)' and 'tuple()'",
+	);
+	tester.check_error_message(
+		"int ++ tuple(): x = 1;",
+		"Type mismatch",
+		"Cannot concatenate types 'int' and 'tuple()'",
+	);
+}
+
 /// An enum constructor over the empty set literal has no argument type: with
 /// `{}` of ints `A(3)` would be undefined, of another enum a type error
 #[test]

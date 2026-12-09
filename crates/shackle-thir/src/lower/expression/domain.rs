@@ -46,6 +46,67 @@ impl<'db, 'a, 'b, 'c> ExpressionCollector<'db, 'a, 'b, 'c> {
 		self.collect_domain(t, ty, is_type_alias)
 	}
 
+	/// Collect the domain of the type `left ++ right`, of type `ty`: each
+	/// operand's domain, for its share of `ty`'s fields, taken apart into
+	/// field domains, which concatenate for tuples and merge for records.
+	fn collect_concatenation_domain(
+		&mut self,
+		left: shackle_hir::TypeId<'db>,
+		right: shackle_hir::TypeId<'db>,
+		ty: Ty<'db>,
+		is_type_alias: bool,
+		origin: EntityRef<'db>,
+	) -> Domain<'db> {
+		let db = self.parent.db;
+		let left_ty = self
+			.types
+			.get_type(left)
+			.expect("operand of a type concatenation is typed");
+		// The operand types for their shares of `ty`'s fields
+		let (left_ty, right_ty) = match ty.lookup(db) {
+			TyData::Tuple(_, fs) => {
+				let n = left_ty.field_len(db).expect("tuple operand");
+				(
+					Ty::tuple(db, fs[..n].to_vec()),
+					Ty::tuple(db, fs[n..].to_vec()),
+				)
+			}
+			TyData::Record(_, fs) => {
+				let left_fields = left_ty.merge_fields(db).expect("record operand");
+				let (l, r): (Vec<_>, Vec<_>) = fs
+					.iter()
+					.partition(|(i, _)| left_fields.iter().any(|(j, _)| i == j));
+				(Ty::record(db, l), Ty::record(db, r))
+			}
+			_ => return Domain::unbounded(db, origin, ty),
+		};
+		let mut fields = Vec::new();
+		for (operand, operand_ty) in [(left, left_ty), (right, right_ty)] {
+			let domain = self.collect_domain(operand, operand_ty, is_type_alias);
+			match &*domain {
+				DomainData::Tuple(fs) => fields.extend(fs.iter().map(|d| (None, d.clone()))),
+				DomainData::Record(fs) => {
+					fields.extend(fs.iter().map(|(i, d)| (Some(*i), d.clone())))
+				}
+				_ => unreachable!("operand of a type concatenation is a tuple or record"),
+			}
+		}
+		match ty.lookup(db) {
+			TyData::Tuple(opt, _) => {
+				Domain::tuple(db, origin, *opt, fields.into_iter().map(|(_, d)| d))
+			}
+			TyData::Record(opt, _) => {
+				let mut fields = fields
+					.into_iter()
+					.map(|(i, d)| (i.expect("record field"), d))
+					.collect::<Vec<_>>();
+				fields.sort_by_key(|(i, _)| i.0.lookup(db));
+				Domain::record(db, origin, *opt, fields)
+			}
+			_ => unreachable!(),
+		}
+	}
+
 	// Collect a domain from a user ascribed type
 	pub(in crate::lower) fn collect_domain(
 		&mut self,
@@ -185,6 +246,9 @@ impl<'db, 'a, 'b, 'c> ExpressionCollector<'db, 'a, 'b, 'c> {
 					})
 					.collect::<Vec<_>>(),
 			),
+			(shackle_hir::Type::Concatenation { left, right }, _) => {
+				self.collect_concatenation_domain(*left, *right, ty, is_type_alias, origin)
+			}
 			(
 				shackle_hir::Type::New {
 					inst: _,

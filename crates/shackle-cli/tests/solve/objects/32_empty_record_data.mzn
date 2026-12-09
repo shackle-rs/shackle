@@ -1,6 +1,5 @@
-% A class with only var attributes gets the empty record `()` as its data, as
-% a child (singular, opt and in a set) and as a root. MiniZinc has no empty
-% tuple, so `()` is written as `(true,)`.
+% A class with only var attributes gets the empty tuple `()` as its data (there
+% are no empty records), as a child (singular, opt and in a set) and as a root.
 class C ( var 1..3: v );
 class P ( 1..2: k; new C: c; opt new C: o; set of new C: cs );
 new P: p = (k: 1, c: (), o: (), cs: [(), ()]);
